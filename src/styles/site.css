@@ -130,17 +130,27 @@ h1, h2, h3 { font-family: var(--site-heading-font); font-weight: 400; font-synth
 .section-heading .eyebrow, .availability-section .eyebrow { margin-bottom: 14px; }
 h2 { font-size: clamp(1.65rem, 2.6vw, 2rem); line-height: 1.5; }
 .section-heading > p, .section-description { color: var(--site-muted); font-size: .85rem; line-height: 1.9; }
-.common-feature { display: grid; grid-template-columns: 28px 45px 1fr 1.1fr 28px; align-items: center; gap: 23px; padding-block: 29px; border-top: 1px solid var(--site-border); }
+.common-feature { display: grid; grid-template-columns: 28px 40px 1fr 1.1fr 28px; align-items: center; gap: 23px; padding-block: 29px; border-top: 1px solid var(--site-border); }
 .common-feature:last-child { border-bottom: 1px solid var(--site-border); }
 .feature-number { color: var(--site-label); }
-.feature-icon { color: var(--site-link); }
+/* Same mint tile as the hero card's event icons. */
+.feature-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 7px; background: var(--site-tint); color: var(--site-link); }
 .common-feature h3 { font-size: 1.05rem; }
 .common-feature-title > p { margin-top: 5px; font-size: .78rem; color: var(--site-muted); }
 .feature-detail { font-size: .83rem; line-height: 1.95; color: var(--site-muted); }
 .feature-arrow { display: grid; place-items: center; width: 44px; height: 44px; justify-self: end; }
 .optional-section { background: var(--site-subtle); border-block: 1px solid var(--site-border); }
 .optional-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
-.optional-feature { display: flex; flex-direction: column; min-width: 0; padding: 31px 34px; background: var(--site-bg); border: 1px solid var(--site-border); border-radius: 7px; }
+.optional-feature { display: flex; flex-direction: column; min-width: 0; padding: 31px 34px; background: var(--site-bg); border: 2px solid var(--site-screen-border); border-radius: 7px; transition: box-shadow 150ms ease, transform 150ms ease; }
+/* The card itself is not a link, so it lifts only while one of its links is hovered or focused:
+   the pixel shadow then points at something that really responds. */
+@media (hover: hover) {
+  .optional-feature:has(a:hover) { box-shadow: 4px 4px 0 var(--site-screen-shadow); transform: translate(-2px, -2px); }
+}
+.optional-feature:has(a:focus-visible) { box-shadow: 4px 4px 0 var(--site-screen-shadow); transform: translate(-2px, -2px); }
+@media (prefers-reduced-motion: reduce) {
+  .optional-feature:has(a:hover, a:focus-visible) { transform: none; }
+}
 .optional-ai-chat, .optional-manufacture { grid-column: span 7; }
 .optional-music, .optional-tickets { grid-column: span 5; }
 .optional-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 23px; color: var(--site-link); }
@@ -204,7 +214,7 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
 
 @media (max-width: 1000px) {
   .hero-main { gap: 36px; padding-block: 75px; }
-  .common-feature { grid-template-columns: 24px 30px 1fr 1fr 24px; gap: 16px; }
+  .common-feature { grid-template-columns: 24px 40px 1fr 1fr 24px; gap: 16px; }
   .availability-section, .docs-entry { gap: 45px; }
 }
 @media (max-width: 780px) {
@@ -227,7 +237,7 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
   .section { padding-block: 58px; }
   .section-heading { display: block; margin-bottom: 28px; }
   .section-heading > p { margin-top: 17px; }
-  .common-feature { grid-template-columns: 25px 32px 1fr 28px; gap: 16px; padding-block: 25px; }
+  .common-feature { grid-template-columns: 25px 40px 1fr 28px; gap: 16px; padding-block: 25px; }
   .common-feature > .feature-detail { grid-column: 3; }
   .feature-arrow { grid-column: 4; grid-row: 1 / 3; }
   .common-feature-title > p { margin-top: 3px; }
@@ -247,7 +257,7 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
   .button { padding-inline: 15px; gap: 12px; font-size: .8rem; }
   .intro-strip { flex-wrap: wrap; font-size: .7rem; gap: 12px; }
   .intro-strip a { flex-basis: 100%; margin-left: 0; padding-top: 5px; }
-  .common-feature { grid-template-columns: 28px 1fr 25px; gap: 15px; }
+  .common-feature { grid-template-columns: 40px 1fr 25px; gap: 15px; }
   .feature-number { display: none; }
   .common-feature > .feature-detail { grid-column: 2; }
   .feature-arrow { grid-column: 3; }
