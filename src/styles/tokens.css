@@ -14,6 +14,8 @@
   --site-subtle: #F3EAD8;
   --site-text: #20212F;
   --site-muted: #5A5C6E;
+  /* Quieter than muted for pixel labels; ≥4.5:1 on bg, surface and subtle. */
+  --site-label: #646678;
   --site-border: #E8DFCC;
   --site-control-border: #8A8778;
   --site-accent: #1B6E4C;
@@ -32,6 +34,7 @@
   --site-subtle: #272838;
   --site-text: #F4EEE2;
   --site-muted: #B4B3BE;
+  --site-label: #908F9D;
   --site-border: #363847;
   --site-control-border: #7B7E92;
   --site-accent: #6FCF9B;
@@ -49,6 +52,7 @@
     --site-subtle: #272838;
     --site-text: #F4EEE2;
     --site-muted: #B4B3BE;
+    --site-label: #908F9D;
     --site-border: #363847;
     --site-control-border: #7B7E92;
     --site-accent: #6FCF9B;
