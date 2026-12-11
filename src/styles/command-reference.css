@@ -88,7 +88,10 @@
   overflow-wrap: anywhere;
 }
 
-.command-reference .command-block :is(h2, h3) {
+/* Size the wrapper too: Starlight sizes the anchor icon from the wrapper and its reserved
+   space from the heading, so both must share one font-size or the icon overlaps the text. */
+.command-reference .command-block :is(h2, h3),
+.command-reference .command-block .sl-heading-wrapper:is(.level-h2, .level-h3) {
   font-size: var(--sl-text-lg);
 }
 

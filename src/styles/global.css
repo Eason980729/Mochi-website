@@ -98,16 +98,36 @@
   background-color: var(--aside-danger-bg);
 }
 
-/* Rounded Huninn on Docs h1–h3 only; sidebar, TOC and body keep --sl-font. */
-.sl-markdown-content :is(h1, h2, h3),
+/* Rounded Huninn on Docs h1–h4 only; sidebar, TOC and body keep --sl-font. */
+.sl-markdown-content :is(h1, h2, h3, h4),
 h1#_top {
   font-family: var(--site-heading-font);
   font-weight: 400;
   font-synthesis-weight: none;
 }
 
+/* With one heading weight, h4 must step down in size to stay distinct from h3:
+   18px vs 24px on narrow screens, 20px vs 29px from 50em. Size the anchor wrapper too
+   (Starlight measures the icon from it). --sl-text-h4 itself stays: the site title uses it. */
+.sl-markdown-content :is(h4, .sl-heading-wrapper.level-h4) {
+  font-size: var(--sl-text-lg);
+}
+@media (min-width: 50em) {
+  .sl-markdown-content :is(h4, .sl-heading-wrapper.level-h4) {
+    font-size: var(--sl-text-xl);
+  }
+}
+
+/* Site title matches the product pages' brand: ink text, link colour on hover. */
+.site-title {
+  color: var(--sl-color-white);
+}
+.site-title:hover {
+  color: var(--sl-color-text-accent);
+}
+
 /* Command names in headings stay in the mono font, which has a real bold. */
-.sl-markdown-content :is(h1, h2, h3) code {
+.sl-markdown-content :is(h1, h2, h3, h4) code {
   font-weight: 600;
 }
 
