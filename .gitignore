@@ -17,3 +17,6 @@ dist/
 *.p12
 *.pfx
 .DS_Store
+
+.claude/
+skills-lock.json
