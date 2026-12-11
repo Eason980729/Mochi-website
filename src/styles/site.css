@@ -44,7 +44,8 @@ h1, h2, h3 { font-family: var(--site-heading-font); font-weight: 400; font-synth
 .eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 23px; color: var(--site-label); font: 400 1rem/1.5 var(--site-pixel-font); letter-spacing: 0; -webkit-font-smoothing: none; }
 /* Chinese inside a pixel eyebrow falls back to the system font at a label size. */
 .eyebrow-cjk { font: 500 .75rem/1.5 var(--site-font); letter-spacing: .04em; -webkit-font-smoothing: antialiased; }
-.tiny-square { width: 6px; height: 6px; display: inline-block; background: var(--site-accent); }
+/* Mochi's LED: decorative green, ringed in ink on light backgrounds (1.7:1 alone). */
+.tiny-square, .led { width: 8px; height: 8px; display: inline-block; flex-shrink: 0; background: var(--site-led); box-shadow: 0 0 0 1px var(--site-led-ring); }
 .hero h1 { margin: 0; font-size: clamp(2.3rem, 3.9vw, 3.5rem); line-height: 1.35; }
 .hero h1 .hero-title-accent { color: var(--site-link); }
 .hero-glyph { position: relative; }
@@ -76,6 +77,9 @@ h1, h2, h3 { font-family: var(--site-heading-font); font-weight: 400; font-synth
 .hero[data-hero-entrance] [data-hero-preview] .preview-event:nth-of-type(3) { animation-delay: 850ms; }
 .hero[data-hero-entrance] [data-hero-preview] .preview-event:nth-of-type(4) { animation-delay: 1050ms; }
 .hero[data-hero-entrance] [data-hero-preview] .preview-bottom { animation: hero-event-in 350ms ease-out 1400ms backwards; }
+/* Mochi hops onto the screen once the card has landed; stepped easing keeps it pixel-like. */
+.hero[data-hero-entrance] [data-hero-preview] .hero-mochi { animation: hero-mochi-in 360ms steps(3, end) 550ms backwards; }
+@keyframes hero-mochi-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes hero-await-description { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes hero-await-button { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes hero-description-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -89,7 +93,8 @@ h1, h2, h3 { font-family: var(--site-heading-font); font-weight: 400; font-synth
   .hero[data-hero-entrance] .hero-actions > .button,
   .hero[data-hero-entrance] .interaction-preview,
   .hero[data-hero-entrance] .preview-event,
-  .hero[data-hero-entrance] .preview-bottom { animation: none !important; }
+  .hero[data-hero-entrance] .preview-bottom,
+  .hero[data-hero-entrance] .hero-mochi { animation: none !important; }
 }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 18px; min-height: 48px; padding: 10px 19px; border: 1px solid transparent; border-radius: 5px; font-size: .86rem; font-weight: 550; }
 .button-primary { background: var(--site-button-bg); color: var(--site-button-text); }
@@ -98,18 +103,24 @@ h1, h2, h3 { font-family: var(--site-heading-font); font-weight: 400; font-synth
 .button-secondary:disabled { color: var(--site-muted); border-color: var(--site-border); cursor: not-allowed; }
 .small-note { color: var(--site-muted); font-size: .75rem; line-height: 1.8; }
 .hero .small-note { margin-top: 14px; }
-.interaction-preview { border: 1px solid var(--site-border); border-radius: 9px; background: var(--site-surface); overflow: hidden; }
-.preview-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 17px 23px; border-bottom: 1px solid var(--site-border); color: var(--site-muted); font-size: .65rem; letter-spacing: .035em; }
-.preview-label { font: 400 .65rem var(--site-font); }
+/* The card is Mochi's screen. Mochi stands on its top edge: the PNG's feet end at 460/512 of
+   its height, so the image box rises --mochi-rise above the card, and the card reserves exactly
+   that much margin. Mochi therefore only ever occupies the gap above the card, never the
+   buttons or text. The original art is not on a uniform pixel grid, so it is scaled smoothly. */
+.interaction-preview { --mochi-size: 96px; --mochi-rise: calc(var(--mochi-size) * .86); position: relative; margin-top: var(--mochi-rise); border: 2px solid var(--site-screen-border); border-radius: 10px; background: var(--site-surface); box-shadow: 4px 4px 0 var(--site-screen-shadow); }
+.hero-mochi { position: absolute; z-index: 1; top: calc(-1 * var(--mochi-rise)); right: 20px; width: var(--mochi-size); height: var(--mochi-size); pointer-events: none; user-select: none; }
+.preview-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 23px; border-radius: 8px 8px 0 0; background: var(--site-screen-bar); color: var(--site-screen-bar-text); font-size: .65rem; letter-spacing: .035em; }
+.preview-name { display: inline-flex; align-items: center; gap: 10px; color: inherit; white-space: nowrap; }
+.preview-label { font: 400 .65rem var(--site-font); opacity: .8; }
 .preview-event { display: flex; align-items: center; gap: 15px; padding: 22px 26px 0; }
 .preview-event > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.event-icon { display: grid; place-items: center; flex-shrink: 0; width: 39px; height: 39px; background: var(--site-bg); color: var(--site-link); border: 1px solid var(--site-border); border-radius: 7px; }
+.event-icon { display: grid; place-items: center; flex-shrink: 0; width: 39px; height: 39px; background: var(--site-tint); color: var(--site-link); border-radius: 7px; }
 .event-label { font-size: .7rem; color: var(--site-muted); }
 .preview-event p { margin: 3px 0 0; font-size: .86rem; }
 .small-tag { margin-left: auto; flex-shrink: 0; white-space: nowrap; padding: 1px 6px; border: 1px solid var(--site-border); border-radius: 3px; font-size: .65rem; }
 .preview-event + .preview-bottom { margin-top: 22px; }
 .preview-bottom { display: flex; gap: 8px; align-items: center; padding: 12px 23px; border-top: 1px solid var(--site-border); font-size: .67rem; color: var(--site-muted); }
-.preview-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--site-muted); }
+.preview-dot { width: 6px; height: 6px; flex-shrink: 0; background: var(--site-led); box-shadow: 0 0 0 1px var(--site-led-ring); }
 .intro-strip { display: flex; align-items: center; gap: 23px; padding-block: 23px; border-top: 1px solid var(--site-border); border-bottom: 1px solid var(--site-border); color: var(--site-muted); font-size: .75rem; }
 .intro-strip > span:nth-child(even) { color: var(--site-control-border); }
 .intro-strip a { margin-left: auto; color: var(--site-text); }
@@ -211,7 +222,7 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
   .hero { min-height: 0; }
   .hero-main { grid-template-columns: 1fr; gap: 45px; padding-block: 58px 48px; }
   .hero h1 { font-size: clamp(2.35rem, 6.5vw, 3.5rem); }
-  .interaction-preview { max-width: 530px; width: 100%; }
+  .interaction-preview { --mochi-size: 80px; max-width: 530px; width: calc(100% - 4px); }
   .intro-strip { gap: 14px; }
   .section { padding-block: 58px; }
   .section-heading { display: block; margin-bottom: 28px; }
@@ -245,6 +256,9 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
   .support-grid { grid-template-columns: 1fr; gap: 30px; }
   .page-heading { padding-top: 45px; }
   .preview-title { padding-inline: 19px; }
+  .hero-mochi { right: 14px; }
+  /* The 16px pixel title only fits one line on phones without the bar's LED (footer keeps one). */
+  .preview-name > .led { display: none; }
   .preview-event { padding-inline: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {

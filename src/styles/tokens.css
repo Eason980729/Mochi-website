@@ -26,6 +26,11 @@
   /* Decorative only (1.7:1 on cream): never for text; pair with --site-led-ring in light mode. */
   --site-led: #22DD22;
   --site-led-ring: #20212F;
+  /* Hero card drawn as Mochi's screen: ink frame, hard pixel shadow, ink title bar. */
+  --site-screen-border: #20212F;
+  --site-screen-shadow: #20212F;
+  --site-screen-bar: #20212F;
+  --site-screen-bar-text: #FBF6EC;
   color-scheme: light;
 }
 :root[data-theme='dark'] {
@@ -43,6 +48,10 @@
   --site-button-bg: #6FCF9B;
   --site-button-text: #191A24;
   --site-led-ring: transparent;
+  --site-screen-border: #3E4052;
+  --site-screen-shadow: #0E0F15;
+  --site-screen-bar: #2A2C3C;
+  --site-screen-bar-text: #F4EEE2;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -61,6 +70,10 @@
     --site-button-bg: #6FCF9B;
     --site-button-text: #191A24;
     --site-led-ring: transparent;
+    --site-screen-border: #3E4052;
+    --site-screen-shadow: #0E0F15;
+    --site-screen-bar: #2A2C3C;
+    --site-screen-bar-text: #F4EEE2;
     color-scheme: dark;
   }
 }
