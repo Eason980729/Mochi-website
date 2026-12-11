@@ -22,6 +22,10 @@ svg { flex-shrink: 0; }
 button, select { font: inherit; }
 button:not(:disabled), select { cursor: pointer; }
 code, .mono { font-family: var(--site-mono); }
+/* Rounded Huninn for every h1–h3; it has one weight, so no synthetic bold. */
+h1, h2, h3 { font-family: var(--site-heading-font); font-weight: 400; font-synthesis-weight: none; letter-spacing: 0; }
+/* Pixel labels: Silkscreen only at 1rem (16px, on its 8px grid), no tracking, no smoothing blur. */
+.pixel { font: 400 1rem/1.5 var(--site-pixel-font); letter-spacing: 0; -webkit-font-smoothing: none; }
 .container { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .skip-link { position: fixed; top: -100px; left: 1rem; z-index: 50; padding: .75rem 1rem; color: var(--site-button-text); background: var(--site-button-bg); }
@@ -37,9 +41,11 @@ code, .mono { font-family: var(--site-mono); }
 .theme-picker { display: flex; align-items: center; gap: 6px; border-left: 1px solid var(--site-border); padding-left: 22px; color: var(--site-muted); }
 .hero { display: flex; flex-direction: column; min-height: calc(100svh - var(--site-header-min-height) - var(--site-header-border-width)); }
 .hero-main { flex: 1 0 auto; display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 64px; padding-block: 64px; }
-.eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 23px; color: var(--site-muted); font: 500 .7rem/1.6 var(--site-mono); letter-spacing: .07em; }
+.eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 23px; color: var(--site-muted); font: 400 1rem/1.5 var(--site-pixel-font); letter-spacing: 0; -webkit-font-smoothing: none; }
+/* Chinese inside a pixel eyebrow falls back to the system font at a label size. */
+.eyebrow-cjk { font: 500 .75rem/1.5 var(--site-font); letter-spacing: .04em; -webkit-font-smoothing: antialiased; }
 .tiny-square { width: 6px; height: 6px; display: inline-block; background: var(--site-accent); }
-.hero h1 { margin: 0; font-size: clamp(2.3rem, 3.9vw, 3.5rem); font-weight: 650; line-height: 1.35; letter-spacing: -.055em; }
+.hero h1 { margin: 0; font-size: clamp(2.3rem, 3.9vw, 3.5rem); line-height: 1.35; }
 .hero h1 .hero-title-accent { color: var(--site-link); }
 .hero-glyph { position: relative; }
 [data-hero-typing] .hero-glyph:not([data-visible]) { visibility: hidden; }
@@ -111,13 +117,13 @@ code, .mono { font-family: var(--site-mono); }
 .section { padding-block: 85px; }
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 36px; margin-bottom: 42px; }
 .section-heading .eyebrow, .availability-section .eyebrow { margin-bottom: 14px; }
-h2 { font-size: clamp(1.65rem, 2.6vw, 2rem); line-height: 1.5; font-weight: 600; letter-spacing: -.04em; }
+h2 { font-size: clamp(1.65rem, 2.6vw, 2rem); line-height: 1.5; }
 .section-heading > p, .section-description { color: var(--site-muted); font-size: .85rem; line-height: 1.9; }
 .common-feature { display: grid; grid-template-columns: 28px 45px 1fr 1.1fr 28px; align-items: center; gap: 23px; padding-block: 29px; border-top: 1px solid var(--site-border); }
 .common-feature:last-child { border-bottom: 1px solid var(--site-border); }
-.feature-number { color: var(--site-muted); font-size: .68rem; }
+.feature-number { color: var(--site-muted); }
 .feature-icon { color: var(--site-link); }
-.common-feature h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
+.common-feature h3 { font-size: 1.05rem; }
 .common-feature-title > p { margin-top: 5px; font-size: .78rem; color: var(--site-muted); }
 .feature-detail { font-size: .83rem; line-height: 1.95; color: var(--site-muted); }
 .feature-arrow { display: grid; place-items: center; width: 44px; height: 44px; justify-self: end; }
@@ -128,7 +134,7 @@ h2 { font-size: clamp(1.65rem, 2.6vw, 2rem); line-height: 1.5; font-weight: 600;
 .optional-music, .optional-tickets { grid-column: span 5; }
 .optional-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 23px; color: var(--site-link); }
 .category-label { font-size: .66rem; letter-spacing: .05em; color: var(--site-muted); }
-.optional-feature h3 { font-size: 1.25rem; font-weight: 600; }
+.optional-feature h3 { font-size: 1.25rem; }
 .optional-feature h3 a { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .optional-feature h3 svg { color: var(--site-muted); }
 .optional-description { margin-top: 8px; font-size: .86rem; }
@@ -160,7 +166,7 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
 .optional-marker { background: transparent; border: 1px solid var(--site-accent); }
 .custom-service { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 32px; padding-top: 28px; border-top: 1px solid var(--site-border); }
 .custom-service-copy { flex: 1; min-width: 0; max-width: 70ch; }
-.custom-service-copy h3 { font-size: 1.05rem; font-weight: 600; }
+.custom-service-copy h3 { font-size: 1.05rem; }
 .custom-service-copy p { margin-top: 10px; color: var(--site-muted); font-size: .85rem; line-height: 1.9; }
 .custom-service > .text-link { flex-shrink: 0; }
 .docs-entry { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 90px; padding: 40px; margin-bottom: 85px; border: 1px solid var(--site-border); border-radius: 7px; background: var(--site-surface); }
@@ -172,7 +178,7 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
 .command-symbol { display: inline-grid; place-items: center; width: 22px; font-size: 1.25rem; }
 .inner-page { min-height: 58vh; }
 .page-heading { padding-top: 76px; }
-.page-heading h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.4; font-weight: 600; letter-spacing: -.04em; }
+.page-heading h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.4; }
 .page-lead { color: var(--site-muted); margin-top: 20px; font-size: 1rem; }
 .support-content { padding-bottom: 80px; }
 .support-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 45px; margin-top: 48px; }
@@ -222,7 +228,6 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
   .docs-entry { grid-template-columns: 1fr; gap: 18px; padding: 28px; margin-bottom: 58px; }
 }
 @media (max-width: 520px) {
-  .eyebrow { font-size: .63rem; letter-spacing: .035em; }
   .hero-main { padding-top: 42px; gap: 36px; }
   .hero h1 { font-size: clamp(1.9rem, 7.6vw, 2.6rem); }
   .hero-description { font-size: .87rem; }

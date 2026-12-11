@@ -98,6 +98,19 @@
   background-color: var(--aside-danger-bg);
 }
 
+/* Rounded Huninn on Docs h1–h3 only; sidebar, TOC and body keep --sl-font. */
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top {
+  font-family: var(--site-heading-font);
+  font-weight: 400;
+  font-synthesis-weight: none;
+}
+
+/* Command names in headings stay in the mono font, which has a real bold. */
+.sl-markdown-content :is(h1, h2, h3) code {
+  font-weight: 600;
+}
+
 /* Give multi-step procedures room to scan without changing the native list layout. */
 .sl-markdown-content ol > li + li {
   margin-top: .625rem;
@@ -110,6 +123,7 @@
 /* Publication placeholders only; normal Docs keep Starlight's typography and layout. */
 :root:has([data-docs-publication]) #_top {
   margin-top: 0;
+  font-family: var(--sl-font);
   color: var(--sl-color-gray-2);
   font-size: var(--sl-text-base);
   font-weight: 500;

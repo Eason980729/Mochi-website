@@ -10,7 +10,7 @@ import { site } from '../data/site';
   <section class="hero container" aria-labelledby="hero-heading">
     <div class="hero-main">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="tiny-square" aria-hidden="true"></span>為 DISCORD 社群準備的日常工具</p>
+        <p class="eyebrow"><span class="tiny-square" aria-hidden="true"></span><span class="eyebrow-cjk">為</span>DISCORD<span class="eyebrow-cjk">社群準備的日常工具</span></p>
         <h1 id="hero-heading" data-hero-typewriter aria-label="讓社群的每一天，少一點繁瑣。"><span data-hero-line aria-hidden="true">讓社群的每一天，</span><br aria-hidden="true" /><span data-hero-line class="hero-title-accent" aria-hidden="true">少一點繁瑣。</span></h1>
         <p class="hero-description">從一句歡迎、一個身分組，到一起聽的音樂。<br class="desktop-break" />把常用的互動與工具，留在大家熟悉的 Discord 裡。</p>
         <div class="hero-actions">
@@ -20,7 +20,7 @@ import { site } from '../data/site';
       </div>
 
       <aside class="interaction-preview" aria-label="功能操作示意">
-        <div class="preview-title"><span class="mono">COMMUNITY / EVERYDAY</span><span class="preview-label">操作示意</span></div>
+        <div class="preview-title"><span class="pixel">COMMUNITY / EVERYDAY</span><span class="preview-label">操作示意</span></div>
         <div class="preview-event">
           <span class="event-icon"><Icon name="welcome" size={21} /></span>
           <div><span class="event-label">當新成員加入</span><p>用一句歡迎，開始認識。</p></div>
@@ -52,7 +52,7 @@ import { site } from '../data/site';
     <div class="common-features">
       {commonFeatures.map((feature, index) => (
         <article class="common-feature">
-          <span class="feature-number mono" aria-hidden="true">0{index + 1}</span>
+          <span class="feature-number pixel" aria-hidden="true">0{index + 1}</span>
           <span class="feature-icon"><Icon name={feature.icon} size={25} /></span>
           <div class="common-feature-title">
             <h3><a href={`/features#${feature.id}`}>{feature.name}</a></h3><p>{feature.description}</p>

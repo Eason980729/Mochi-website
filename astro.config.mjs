@@ -22,7 +22,8 @@ export default defineConfig({
       locales: {
         root: { label: '繁體中文', lang: 'zh-TW' },
       },
-      customCss: ['./src/styles/global.css'],
+      // Tailwind base first (Starlight docs), then the heading font used by docs headings.
+      customCss: ['./src/styles/global.css', '@fontsource/huninn/400.css'],
       components: {
         Footer: './src/components/SiteFooter.astro',
         ThemeProvider: './src/components/ThemeProvider.astro',
