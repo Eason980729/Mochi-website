@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import type { Loader, LoaderContext } from 'astro/loaders';
@@ -18,16 +18,23 @@ export function publicationModuleImports(): AstroIntegration {
     name: 'mochi:publication-module-imports',
     hooks: {
       'astro:config:setup'({ command, config, updateConfig }) {
+        const file = importsFile(config.root, command === 'dev');
+        const path = fileURLToPath(file);
+        // The Cloudflare Worker environment pre-bundles Astro's content runtime before the
+        // loader has run: give it a placeholder to resolve and keep the real map out of that
+        // bundle (external), so later writes by the loader still reach the page.
+        if (!existsSync(file)) {
+          mkdirSync(new URL('./', file), { recursive: true });
+          writeFileSync(file, 'export default new Map();\n');
+        }
         updateConfig({
           // Accept both Docs URL forms in dev; production keeps its existing canonical policy.
           ...(command === 'dev' && config.trailingSlash === 'never' ? { trailingSlash: 'ignore' as const } : {}),
           vite: {
             resolve: {
-              alias: [{
-                find: 'astro:content-module-imports',
-                replacement: fileURLToPath(importsFile(config.root, command === 'dev')),
-              }],
+              alias: [{ find: 'astro:content-module-imports', replacement: path }],
             },
+            optimizeDeps: { rolldownOptions: { external: [path] } },
           },
         });
       },

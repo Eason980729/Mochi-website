@@ -1,0 +1,49 @@
+/* Dashboard only: plain Tailwind (with preflight) on the shared brand tokens; no Starlight. */
+@import 'tailwindcss';
+@import './tokens.css';
+@source not '../content/docs';
+@source not '../../.astro';
+@source not '../../dist';
+@source not '../../.cloudflare';
+
+@theme inline {
+  --color-bg: var(--site-bg);
+  --color-surface: var(--site-surface);
+  --color-subtle: var(--site-subtle);
+  --color-ink: var(--site-text);
+  --color-muted: var(--site-muted);
+  --color-label: var(--site-label);
+  --color-line: var(--site-border);
+  --color-control: var(--site-control-border);
+  --color-accent: var(--site-accent);
+  --color-link: var(--site-link);
+  --color-tint: var(--site-tint);
+  --color-button: var(--site-button-bg);
+  --color-button-text: var(--site-button-text);
+  --color-led: var(--site-led);
+  --color-screen: var(--site-screen-border);
+  --color-screen-shadow: var(--site-screen-shadow);
+  --font-sans: var(--site-font);
+  --font-mono: var(--site-mono);
+  --font-heading: var(--site-heading-font);
+  --font-pixel: var(--site-pixel-font);
+}
+
+@layer base {
+  html { background: var(--site-bg); color: var(--site-text); }
+  body { font-family: var(--site-font); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  :is(h1, h2, h3) { font-family: var(--site-heading-font); font-weight: 400; font-synthesis-weight: none; }
+  :focus-visible { outline: 2px solid var(--site-accent); outline-offset: 2px; }
+}
+
+@layer components {
+  /* Silkscreen sits on an 8px grid: keep it at exactly 16px for crisp pixels. */
+  .pixel-label { font-family: var(--site-pixel-font); font-size: 1rem; line-height: 1.5; letter-spacing: .02em; color: var(--site-label); text-transform: uppercase; }
+  /* Same hard pixel shadow as the homepage "screen" card. */
+  .pixel-card { border: 2px solid var(--site-screen-border); background: var(--site-surface); box-shadow: 4px 4px 0 var(--site-screen-shadow); border-radius: 6px; }
+  .led { display: inline-block; width: .5rem; height: .5rem; border-radius: 9999px; background: var(--site-led); box-shadow: 0 0 0 1px var(--site-led-ring); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

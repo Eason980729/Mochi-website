@@ -1,0 +1,78 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import Icon from '../../../components/Icon.astro';
+import { getBotApi } from '../../../lib/dashboard/botApi';
+import { loadGuildContext, NOT_FOUND } from '../../../lib/dashboard/context';
+import { getFeature, scopeLabels } from '../../../lib/dashboard/manifest';
+
+export const prerender = false;
+
+const context = await loadGuildContext(Astro);
+if (!context) return Astro.rewrite(NOT_FOUND);
+const { guild, features, user } = context;
+const changes = await getBotApi().getRecentChanges(user.id, guild.id, 5);
+
+const enabled = features.filter((feature) => feature.enabled && feature.status === 'available');
+const disabledCount = features.filter((feature) => !feature.enabled && feature.status === 'available').length;
+const time = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei' });
+const relative = new Intl.RelativeTimeFormat('zh-TW', { numeric: 'auto' });
+function ago(iso: string) {
+  const minutes = Math.round((Date.parse(iso) - Date.now()) / 60_000);
+  if (Math.abs(minutes) < 60) return relative.format(minutes, 'minute');
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return relative.format(hours, 'hour');
+  return relative.format(Math.round(hours / 24), 'day');
+}
+---
+<DashboardLayout title={`總覽・${guild.name}`} context={context} active="overview">
+  <p class="pixel-label mb-2">OVERVIEW</p>
+  <h1 class="mb-8 text-3xl">總覽</h1>
+
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <section aria-labelledby="enabled-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
+      <div class="mb-4 flex items-baseline justify-between gap-3">
+        <h2 id="enabled-heading" class="text-xl">已啟用的功能</h2>
+        <span class="text-sm text-muted">{enabled.length} 個啟用・{disabledCount} 個未啟用</span>
+      </div>
+      {enabled.length > 0 ? (
+        <ul class="grid gap-2 sm:grid-cols-2">
+          {enabled.map((feature) => (
+            <li>
+              <a href={`/dashboard/${guild.id}/${feature.id}`} class="flex min-h-12 items-center gap-3 rounded-md border border-line px-3 hover:border-control hover:bg-subtle">
+                <span class="led shrink-0" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate">{feature.name}</span>
+                <span class="text-xs text-label">{scopeLabels[feature.scope as keyof typeof scopeLabels]}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="text-muted">目前沒有啟用任何功能。可以從左側選單進入功能頁開啟。</p>
+      )}
+    </section>
+
+    <section aria-labelledby="changes-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
+      <h2 id="changes-heading" class="mb-4 text-xl">最近的設定變更</h2>
+      {changes.length > 0 ? (
+        <ol class="space-y-4">
+          {changes.map((change) => {
+            const feature = change.featureId ? getFeature(change.featureId) : undefined;
+            return (
+              <li class="flex gap-3">
+                <span class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-tint text-accent"><Icon name={feature ? 'puzzle' : 'settings'} size={16} /></span>
+                <div class="min-w-0">
+                  <p class="text-sm">{change.summary}</p>
+                  <p class="text-xs text-muted">
+                    {change.userName}・{feature ? feature.name : '通用設定'}・<time datetime={change.at} title={time.format(new Date(change.at))}>{ago(change.at)}</time>
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p class="text-muted">還沒有任何設定變更。</p>
+      )}
+    </section>
+  </div>
+</DashboardLayout>

@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local development (it is git-ignored).
+# Discord application: https://discord.com/developers/applications
+# Add the redirect http://localhost:4321/api/auth/callback in OAuth2 > Redirects.
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+# At least 32 random characters, e.g. `openssl rand -base64 32`.
+SESSION_SECRET=
+BOT_API_MODE=mock
+# Mock mode only: your Discord user ID, to see the owner panel entry.
+MOCK_OWNER_IDS=

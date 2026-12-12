@@ -1,0 +1,10 @@
+---
+import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
+
+export const prerender = false;
+
+const context = await loadGuildContext(Astro);
+const feature = context?.features.find((item) => item.id === Astro.params.featureId);
+if (!context || !feature) return Astro.rewrite(NOT_FOUND);
+return Astro.redirect(`/dashboard/${context.guild.id}/${feature.id}/${feature.tabs[0] ?? 'overview'}`);
+---

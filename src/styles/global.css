@@ -9,6 +9,7 @@
 @source not '../content/docs';
 @source not '../../.astro';
 @source not '../../dist';
+@source not '../../.cloudflare';
 
 /* Brand Starlight through supported CSS variables; keep its native layout/components. */
 :root {

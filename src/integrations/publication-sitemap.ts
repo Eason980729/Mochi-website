@@ -9,6 +9,8 @@ export function publicationSitemap(): AstroIntegration {
   let format = 'directory';
   let base = '/';
   const integration = sitemap({
+    // The signed-in dashboard is rendered on demand and never indexed.
+    filter: (page) => !/\/dashboard(?:\/|$)/.test(new URL(page).pathname),
     async serialize(item) {
       let path = new URL(item.url).pathname;
       if (base !== '/' && path.startsWith(base)) path = path.slice(base.length);
@@ -27,6 +29,11 @@ export function publicationSitemap(): AstroIntegration {
         format = options.config.build.format;
         base = options.config.base;
         await integration.hooks['astro:config:done']?.(options);
+      },
+      async 'astro:build:done'(options) {
+        // The Cloudflare adapter writes static files to its own output folder, not config.outDir.
+        outputDirectory = options.dir;
+        await integration.hooks['astro:build:done']?.(options);
       },
     },
   };

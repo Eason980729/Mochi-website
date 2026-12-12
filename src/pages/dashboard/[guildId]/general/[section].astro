@@ -1,0 +1,22 @@
+---
+import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
+import ComingSoon from '../../../../components/dashboard/ComingSoon.astro';
+import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
+
+export const prerender = false;
+
+const sections: Record<string, { title: string; label: string; description: string }> = {
+  basic: { title: '基本', label: 'GENERAL / BASIC', description: '語言、時區，以及所有功能共用的訊息主題色。' },
+  permissions: { title: '權限', label: 'GENERAL / PERMISSIONS', description: '設定誰可以使用 Mochi 的管理指令，同一份設定也決定誰能進入這個後台（對應 /admin）。' },
+  logs: { title: '日誌', label: 'GENERAL / LOGS', description: '選擇日誌頻道，以及要記錄哪些事件。' },
+};
+const section = sections[Astro.params.section ?? ''];
+const context = section ? await loadGuildContext(Astro) : null;
+if (!section || !context) return Astro.rewrite(NOT_FOUND);
+---
+<DashboardLayout title={`${section.title}・${context.guild.name}`} context={context} active={`general/${Astro.params.section}`}>
+  <p class="pixel-label mb-2">{section.label}</p>
+  <h1 class="mb-2 text-3xl">{section.title}</h1>
+  <p class="mb-8 text-muted">{section.description}</p>
+  <ComingSoon />
+</DashboardLayout>

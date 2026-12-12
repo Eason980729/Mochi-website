@@ -1,0 +1,41 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import GuildBadge from '../../components/dashboard/GuildBadge.astro';
+import Icon from '../../components/Icon.astro';
+import { getBotApi } from '../../lib/dashboard/botApi';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const api = getBotApi();
+const [guilds, access] = await Promise.all([api.getUserGuilds(user.id), api.getUserAccess(user.id)]);
+---
+<DashboardLayout title="選擇伺服器" user={user} owner={access.owner}>
+  <p class="pixel-label mb-2">SELECT SERVER</p>
+  <h1 class="mb-2 text-3xl">選擇伺服器</h1>
+  <p class="mb-8 text-muted">這裡列出 Mochi 已加入、而且你有權限管理的伺服器。</p>
+
+  {guilds.length > 0 ? (
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {guilds.map((guild) => (
+        <li>
+          <a href={`/dashboard/${guild.id}`}
+            class="group flex items-center gap-4 rounded-lg border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:border-screen hover:shadow-[4px_4px_0_var(--site-screen-shadow)]">
+            <GuildBadge guild={guild} size={48} />
+            <span class="min-w-0 flex-1 truncate font-semibold">{guild.name}</span>
+            <Icon name="arrow" size={18} class="shrink-0 text-muted group-hover:text-ink" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <div class="pixel-card flex flex-col items-start gap-3 p-6">
+      <h2 class="text-xl">還沒有可以管理的伺服器</h2>
+      <p class="text-muted">你需要在伺服器中擁有「管理伺服器」權限，或由管理員透過 <code class="font-mono">/admin</code> 授權。若 Mochi 還不在你的伺服器，請到<a href="/support" class="text-link underline underline-offset-2">支援頁</a>聯絡開發者取得邀請。</p>
+    </div>
+  )}
+
+  <p class="mt-10 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+    <Icon name="lock" size={16} />沒看到想管理的伺服器？請確認 Mochi 已在該伺服器中，且你有管理權限。
+  </p>
+</DashboardLayout>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { staticOutput } from './static-output.mjs';
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const compile = (text) => ts.transpileModule(text, {
@@ -258,7 +259,7 @@ for (const blocked of [{ blockedRead: true, blockedWrite: true }, { blockedWrite
 console.log('PASS navigation/storage: cross-tab updates, clearing, history restoration, shared navigation and blocked storage are handled.');
 
 for (const path of ['index.html', 'features/index.html', 'support/index.html', 'docs/index.html']) {
-  const html = await source(`dist/${path}`);
+  const html = await source(`${staticOutput}/${path}`);
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
     .filter((match) => !/^<script\b[^>]*type="module"/.test(match[0]) && match[1].includes(key));
   assert.equal(scripts.length, 1, `${path}: competing inline theme owners`);

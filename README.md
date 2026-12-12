@@ -1,6 +1,6 @@
 # Mochi 官方網站
 
-Mochi 的獨立官方網站，使用 Astro、Starlight、TypeScript 與 Tailwind CSS，採純靜態產生（SSG）架構。預設語言為繁體中文（`zh-TW`），支援手機、桌面及淺色／深色模式。
+Mochi 的獨立官方網站，使用 Astro、Starlight、TypeScript 與 Tailwind CSS，官網與文件採靜態產生（SSG），伺服器後台（`/dashboard`）則在 Cloudflare Workers 上依需求渲染。預設語言為繁體中文（`zh-TW`），支援手機、桌面及淺色／深色模式。
 
 網站網址：[https://mochi.eason729.com/](https://mochi.eason729.com/)。本 Repository 不包含 Mochi Discord Bot 主程式。
 
@@ -23,10 +23,10 @@ npm run dev
 
 | 指令 | 用途 |
 | --- | --- |
-| `npm run dev` | 啟動本機 Astro 開發伺服器，可讀取完整 Docs。 |
+| `npm run dev` | 啟動本機 Astro 開發伺服器（在 workerd 中執行），可讀取完整 Docs 與後台。 |
 | `npm run check` | 檢查 Astro、TypeScript 與內容型別。 |
-| `npm run build` | 產生正式靜態輸出至 `dist/`，套用 Docs 發布控制並建立搜尋索引與 Sitemap。 |
-| `npm run preview` | 本機預覽已建置的 `dist/`，不會重新建置。 |
+| `npm run build` | 建置 Worker 與靜態資產至 `.cloudflare/output/`，套用 Docs 發布控制並建立搜尋索引與 Sitemap。 |
+| `npm run preview` | 本機預覽已建置的輸出，不會重新建置。 |
 | `npm run check:theme` | 驗證實際主題腳本、狀態同步、動畫退化行為及建置後的跨版型輸出；需先執行 build。 |
 | `npm run check:publication` | 在暫存副本中驗證 Docs 發布、草稿隔離、搜尋、Sitemap、連結與 Dev／Build 並行。 |
 | `npm run astro -- --help` | 查看專案安裝的 Astro CLI 說明。 |
@@ -49,13 +49,14 @@ git diff --check
 
 ```text
 .
-├── astro.config.mjs             # 靜態輸出、網域、Starlight 導覽與整合設定
+├── astro.config.mjs             # 輸出、Cloudflare adapter、環境變數、Starlight 導覽與整合設定
 ├── package.json / package-lock.json
 ├── .nvmrc / tsconfig.json
 ├── .gitignore
-├── wrangler.jsonc               # Workers Static Assets 預留設定，與 Pages 設定不同
+├── cloudflare.config.ts         # Cloudflare Worker 設定（名稱、相容性、靜態資產、環境變數宣告）
+├── .dev.vars.example            # 本機後台開發用環境變數範例（複製為 .dev.vars）
 ├── public/                      # 直接複製至正式輸出的靜態資產；正式頭像為 mochi-avatar.png
-├── scripts/                     # check-theme.mjs、check-docs-publication.mjs
+├── scripts/                     # check-theme.mjs、check-docs-publication.mjs、static-output.mjs
 └── src/
     ├── pages/                   # 首頁、features、support 與自訂 404
     ├── layouts/                 # 官網 SiteLayout
@@ -139,33 +140,40 @@ Tailwind 同時排除 Docs 原始檔與建置快取的自動掃描，避免未�
 
 Hero 以漸進增強方式處理：無 JavaScript 或使用 Reduced Motion 時直接顯示完整內容；動畫不改變預留版面空間，離頁時清理相關計時器及監聽。修改時須保留原有焦點、按鈕與邀請 Dialog 行為。
 
-## Cloudflare Pages 部署
+## 伺服器後台（Dashboard）
 
-以下是此專案的 Pages 建置設定；本 Repository 的設定檔不代表已完成平台設定、網域綁定或部署。
+後台位於 `src/pages/dashboard/`，使用自己的 `DashboardLayout` 與 Tailwind，不使用 Starlight 版型；登入與 API 路由在 `src/pages/api/`。
+
+- **登入**：Discord OAuth2（`identify guilds`），以 HMAC 簽章的 HttpOnly Cookie 保存登入狀態，不保存 Discord access token。
+- **資料**：頁面只透過 `src/lib/dashboard/botApi.ts` 取得資料。`BOT_API_MODE=mock` 使用假資料，`http` 會經 Cloudflare Access 呼叫 bot API（尚未實作）。
+- **功能清單**：`src/data/features.json`，bot 端之後也讀取同一份；側邊欄與功能分頁由它和各伺服器的綁定資料產生。
+- **本機開發**：複製 `.dev.vars.example` 為 `.dev.vars`。未設定 Discord 應用程式時，`npm run dev` 的登入頁會提供僅限本機的測試帳號登入。
+
+## Cloudflare Workers 部署
+
+Astro 的 Cloudflare adapter 已不支援 Cloudflare Pages，因此網站改以 Cloudflare Workers 部署：靜態頁面作為 Worker 的靜態資產直接提供，只有 `/dashboard` 與 `/api` 由 Worker 渲染。本 Repository 的設定檔不代表已完成平台設定、網域綁定或部署。
 
 | 設定 | 預計值 |
 | --- | --- |
 | Build command | `npm run build` |
-| Output directory | `dist` |
+| Deploy command | `npm run deploy`（`cf deploy`） |
 | Node.js | `24` |
 | 正式網域 | `mochi.eason729.com` |
 
-`astro.config.mjs` 從 `src/data/site.ts` 取得 `https://mochi.eason729.com`，搭配 `output: 'static'` 與 `trailingSlash: 'never'`，沒有 SSR adapter。`site` 用於產生 Canonical、Open Graph 與 Sitemap 等網址，不會自動完成部署或網域綁定。
+Worker 需要的環境變數（在 Cloudflare 後台設為 Secret，不寫入 Repository）：`DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`SESSION_SECRET`（32 字元以上的隨機字串）；接上 bot API 後再加上 `BOT_API_URL`、`CF_ACCESS_CLIENT_ID`、`CF_ACCESS_CLIENT_SECRET`。Discord 應用程式的 OAuth2 Redirect 需加入 `https://mochi.eason729.com/api/auth/callback`。Production 與 Preview 的環境變數及權限應分開檢查，Preview 不應取得不必要的正式憑證。
 
-在 Cloudflare Pages 設定建置指令、輸出目錄與 Node.js 版本後，需另行設定自訂網域 `mochi.eason729.com`，並為舊網址設定 301 Redirect。Production 與 Preview 的環境變數及權限應分開檢查，Preview 不應取得不必要的正式憑證。本站靜態建置程式沒有要求 Bot Token 或資料庫憑證。
-
-專案另保留既有 `wrangler.jsonc`，內容是 Workers Static Assets 的預留設定，並非上述 Pages 專案的已套用設定。部署前應另外確認託管平台的路由、404、Node.js 與網域設定。
+`astro.config.mjs` 從 `src/data/site.ts` 取得 `https://mochi.eason729.com`，搭配 `trailingSlash: 'never'`。靜態頁面在建置時以 Node 預先產生（Starlight 的 Markdown 引擎無法在 workerd 中執行）。
 
 ## 授權與品牌
 
 網站原始碼採用 [MIT License](LICENSE)，著作權標示為 Copyright (c) 2026 Eason980729。
 
-Mochi 名稱、Logo、頭像及相關品牌識別保留權利，不包含在 MIT 授權內；正式頭像由維護者自行設計，詳見 [BRAND.md](BRAND.md)。目前全部 13 個通用 SVG 圖示統一取自固定版本的 Lucide 官方原始碼，Footer 的 GitHub 圖示由 Starlight 提供。第三方套件及素材依各自授權處理，來源版本與完整聲明見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Mochi 名稱、Logo、頭像及相關品牌識別保留權利，不包含在 MIT 授權內；正式頭像由維護者自行設計，詳見 [BRAND.md](BRAND.md)。目前全部 25 個通用 SVG 圖示統一取自固定版本的 Lucide 官方原始碼，Footer 的 GitHub 圖示由 Starlight 提供。第三方套件及素材依各自授權處理，來源版本與完整聲明見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 安全與版本管理
 
 - 不提交 Token、密鑰、密碼、環境憑證或私人資料；README 與公開程式碼都不應包含實際憑證。
-- `node_modules/`、`dist/`、`.astro/`、快取及本機部署產物不納入 Git。提交來源與 lockfile，讓其他環境可重複安裝及建置。
+- `node_modules/`、`dist/`、`.astro/`、`.cloudflare/`、`.dev.vars`、快取及本機部署產物不納入 Git。提交來源與 lockfile，讓其他環境可重複安裝及建置。
 - `.gitignore` 的 `/.aws` 同時忽略專案根目錄的 `.aws` 檔案與目錄。不要強制加入；檢查忽略規則不需要開啟其內容。
 - `.env`、`.env.*` 與常見憑證格式已忽略；若提供 `.env.example`，只能包含安全的設定名稱與示意值。
 - Docs 發布控制只保護正式網站輸出，不會隱藏公開 Git Repository 中的原始文件，包括未發布的法律草稿。調整 Repository 可見性前，應另行審查原始檔。

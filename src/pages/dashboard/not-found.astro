@@ -1,0 +1,20 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import Icon from '../../components/Icon.astro';
+
+export const prerender = false;
+
+// Reached through Astro.rewrite() from dashboard pages: unknown guild, feature, tab or section,
+// or one this user may not open (answered the same way, so IDs cannot be probed).
+Astro.response.status = 404;
+---
+<DashboardLayout title="找不到頁面" user={Astro.locals.user}>
+  <div class="mx-auto flex max-w-md flex-col items-center py-12 text-center">
+    <p class="pixel-label mb-2">404 / NOT FOUND</p>
+    <h1 class="mb-3 text-3xl">找不到這個頁面</h1>
+    <p class="mb-8 text-muted">這個頁面不存在，或是你沒有權限查看。若是伺服器的頁面，請確認 Mochi 仍在該伺服器中，且你有管理權限。</p>
+    <a href="/dashboard" class="inline-flex min-h-11 items-center gap-2 rounded-md bg-button px-5 font-semibold text-button-text hover:opacity-90">
+      <Icon name="back" size={18} />回到伺服器列表
+    </a>
+  </div>
+</DashboardLayout>

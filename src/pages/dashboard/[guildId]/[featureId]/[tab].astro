@@ -1,0 +1,59 @@
+---
+import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
+import ComingSoon from '../../../../components/dashboard/ComingSoon.astro';
+import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
+import { featureTabs, scopeLabels } from '../../../../lib/dashboard/manifest';
+
+export const prerender = false;
+
+const context = await loadGuildContext(Astro);
+// Only features this guild can use (Global or bound) and tabs the manifest lists.
+const feature = context?.features.find((item) => item.id === Astro.params.featureId);
+const visibleTabs = feature ? featureTabs(feature) : [];
+const tab = visibleTabs.find((item) => item.id === Astro.params.tab);
+if (!context || !feature || !tab) return Astro.rewrite(NOT_FOUND);
+
+const base = `/dashboard/${context.guild.id}/${feature.id}`;
+const soon = feature.status === 'coming_soon';
+const descriptions: Record<string, string> = {
+  overview: '在這裡開啟或關閉這個功能，並查看目前的狀態。',
+  settings: '頻道、身分組與各項數值設定。',
+  layout: '用模板或直接編輯，調整這個功能送出的訊息樣式。',
+  data: '管理這個功能的內容與紀錄。',
+  advanced: '比較少用到的進階選項。',
+};
+---
+<DashboardLayout title={`${feature.name}・${context.guild.name}`} context={context} active={`feature/${feature.id}`}>
+  <p class="pixel-label mb-2">{feature.scope.toUpperCase()} / {feature.id.toUpperCase()}</p>
+  <div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+    <h1 class="text-3xl">{feature.name}</h1>
+    <span class="text-sm text-label">{scopeLabels[feature.scope as keyof typeof scopeLabels]}</span>
+    {!soon && (
+      <span class:list={['inline-flex items-center gap-2 rounded-full border px-3 py-0.5 text-sm', feature.enabled ? 'border-accent text-accent' : 'border-line text-muted']}>
+        <span class:list={['size-2 rounded-full', feature.enabled ? 'led' : 'border border-control']} aria-hidden="true" />
+        {feature.enabled ? '已啟用' : '未啟用'}
+      </span>
+    )}
+  </div>
+
+  {soon ? (
+    <ComingSoon description="這個功能的後台設定還在準備中，目前請繼續使用斜線指令設定。" />
+  ) : (
+    <>
+      <nav aria-label={`${feature.name} 分頁`} class="mb-6 overflow-x-auto border-b border-line">
+        <ul class="flex min-w-max gap-1">
+          {visibleTabs.map((item) => (
+            <li>
+              <a href={`${base}/${item.id}`} aria-current={item.id === tab.id ? 'page' : undefined}
+                class:list={['-mb-px inline-flex min-h-11 items-center border-b-2 px-4 text-sm',
+                  item.id === tab.id ? 'border-ink font-semibold text-ink' : 'border-transparent text-muted hover:text-ink']}>
+                {item.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <ComingSoon title={`${tab.label}・即將推出`} description={`${descriptions[tab.id]}這個分頁還在準備中，目前請繼續使用斜線指令設定。`} />
+    </>
+  )}
+</DashboardLayout>

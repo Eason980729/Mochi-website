@@ -1,0 +1,11 @@
+---
+import Icon from '../Icon.astro';
+interface Props { title?: string; description?: string }
+const { title = '即將推出', description = '這個頁面還在準備中，完成後就能在這裡直接調整設定。' } = Astro.props;
+---
+<section class="pixel-card flex flex-col items-start gap-3 p-6 sm:p-8">
+  <p class="pixel-label">COMING SOON</p>
+  <h2 class="flex items-center gap-2 text-2xl text-ink"><Icon name="sparkles" size={22} class="text-accent" />{title}</h2>
+  <p class="max-w-prose text-muted">{description}</p>
+  <slot />
+</section>

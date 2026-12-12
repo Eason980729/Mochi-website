@@ -1,5 +1,6 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField } from 'astro/config';
+import cloudflare from '@astrojs/cloudflare';
 import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
 import { site } from './src/data/site.ts';
@@ -8,8 +9,31 @@ import { publicationModuleImports } from './src/integrations/publication-module-
 
 export default defineConfig({
   site: site.url,
+  // Pages stay prerendered by default; only the dashboard and its API opt out (prerender = false).
   output: 'static',
+  // Images are only optimized at build time (prerendered pages): no Cloudflare Images binding.
+  // Static pages prerender in Node, as before: Starlight's native Markdown engine can't run in workerd.
+  adapter: cloudflare({ imageService: 'compile', prerenderEnvironment: 'node' }),
+  // Dashboard login uses its own signed cookie, so Astro sessions (and their KV binding) stay off.
+  session: false,
   trailingSlash: 'never',
+  env: {
+    // All server-only and read per request (access: 'secret'), so values set on the Worker
+    // take effect without a rebuild and none are baked into the bundle.
+    schema: {
+      DISCORD_CLIENT_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
+      DISCORD_CLIENT_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      /** HMAC key for the dashboard session cookie; at least 32 random characters. */
+      SESSION_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      /** mock = fake data for building the dashboard; http = the real bot API (not built yet). */
+      BOT_API_MODE: envField.enum({ context: 'server', access: 'secret', values: ['mock', 'http'], default: 'mock' }),
+      BOT_API_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      CF_ACCESS_CLIENT_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
+      CF_ACCESS_CLIENT_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      /** Mock mode only: comma-separated Discord user IDs treated as the bot owner. */
+      MOCK_OWNER_IDS: envField.string({ context: 'server', access: 'secret', optional: true }),
+    },
+  },
   integrations: [
     publicationModuleImports(),
     publicationSitemap(),

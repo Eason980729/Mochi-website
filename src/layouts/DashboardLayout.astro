@@ -1,0 +1,163 @@
+---
+import Brand from '../components/Brand.astro';
+import ThemeSelect from '../components/ThemeSelect.astro';
+import Icon from '../components/Icon.astro';
+import GuildBadge from '../components/dashboard/GuildBadge.astro';
+import { site } from '../data/site';
+import { avatarUrl } from '../lib/dashboard/discord';
+import type { GuildContext } from '../lib/dashboard/context';
+import { scopeLabels } from '../lib/dashboard/manifest';
+import type { SessionUser } from '../lib/dashboard/session';
+import { themeBootstrap } from '../scripts/theme-bootstrap';
+import '@fontsource/huninn/400.css';
+import '@fontsource/silkscreen/latin-400.css';
+import '../styles/dashboard.css';
+
+interface Props {
+  title: string;
+  user?: SessionUser;
+  /** Present on /dashboard/[guildId] pages: draws the guild sidebar. */
+  context?: GuildContext;
+  owner?: boolean;
+  /** Sidebar key of the current page, e.g. "overview", "general/basic", "feature/welcome", "templates". */
+  active?: string;
+}
+
+const { title, context, active } = Astro.props;
+const user = context?.user ?? Astro.props.user;
+const owner = context?.owner ?? Astro.props.owner ?? false;
+const base = context ? `/dashboard/${context.guild.id}` : '';
+
+type NavItem = { key: string; label: string; href: string; icon?: Parameters<typeof Icon>[0]['name']; enabled?: boolean; soon?: boolean };
+const groups: { label?: string; items: NavItem[] }[] = context ? [
+  { items: [{ key: 'overview', label: '總覽', href: base, icon: 'dashboard' }] },
+  {
+    label: '通用',
+    items: [
+      { key: 'general/basic', label: '基本', href: `${base}/general/basic`, icon: 'settings' },
+      { key: 'general/permissions', label: '權限', href: `${base}/general/permissions`, icon: 'shield' },
+      { key: 'general/logs', label: '日誌', href: `${base}/general/logs`, icon: 'logs' },
+    ],
+  },
+  ...(['global', 'optional', 'custom'] as const).map((scope) => ({
+    label: scopeLabels[scope],
+    items: context.features.filter((feature) => feature.scope === scope).map((feature) => ({
+      key: `feature/${feature.id}`, label: feature.name, href: `${base}/${feature.id}`,
+      enabled: feature.enabled, soon: feature.status === 'coming_soon',
+    })),
+  })).filter((group) => group.items.length > 0),
+  { items: [{ key: 'templates', label: '模板庫', href: `${base}/templates`, icon: 'template' }] },
+] : [];
+---
+
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{`${title}｜${site.name} 後台`}</title>
+    <link rel="icon" href={site.logo} type="image/png" />
+    <script is:inline set:html={themeBootstrap} />
+  </head>
+  <body class="min-h-dvh bg-bg text-ink">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-button focus:px-4 focus:py-2 focus:text-button-text">跳到主要內容</a>
+
+    <header class="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
+      <div class="flex h-16 items-center gap-3 px-4 sm:px-6">
+        {context && (
+          <button type="button" class="-ml-2 grid size-11 place-items-center rounded text-muted hover:text-ink lg:hidden"
+            data-sidebar-toggle aria-controls="dashboard-sidebar" aria-expanded="false" aria-label="開啟後台選單">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+        )}
+        <Brand />
+        <span class="pixel-label hidden sm:inline" aria-hidden="true">/ DASHBOARD</span>
+        <div class="ml-auto flex items-center gap-1 sm:gap-2">
+          {owner && (
+            <a href="/dashboard/owner" class="hidden items-center gap-1.5 rounded px-3 py-2 text-sm text-muted hover:bg-subtle hover:text-ink sm:inline-flex">
+              <Icon name="crown" size={18} />擁有者面板
+            </a>
+          )}
+          <ThemeSelect />
+          {user && (
+            <div class="flex items-center gap-2 border-l border-line pl-3">
+              <img src={avatarUrl(user)} width="32" height="32" alt="" class="size-8 rounded-full bg-subtle" />
+              <span class="hidden max-w-40 truncate text-sm md:inline">{user.name}</span>
+              <form method="post" action="/api/auth/logout">
+                <button type="submit" class="grid size-11 place-items-center rounded text-muted hover:text-ink" aria-label="登出" title="登出">
+                  <Icon name="logout" size={20} />
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+
+    <div class:list={['mx-auto w-full', context ? 'lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]' : 'max-w-5xl']}>
+      {context && (
+        <aside id="dashboard-sidebar" data-sidebar
+          class="fixed inset-x-0 bottom-0 top-16 z-20 hidden overflow-y-auto border-r border-line bg-bg px-3 py-4 data-[open]:block lg:sticky lg:top-16 lg:block lg:h-[calc(100dvh-4rem)]">
+          <a href="/dashboard" class="mb-4 flex items-center gap-3 rounded-md border border-line bg-surface p-2.5 hover:border-control" title="切換伺服器">
+            <GuildBadge guild={context.guild} size={36} />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-semibold">{context.guild.name}</span>
+              <span class="flex items-center gap-1 text-xs text-muted"><Icon name="back" size={14} />切換伺服器</span>
+            </span>
+          </a>
+          <nav aria-label="伺服器後台">
+            {groups.map((group) => (
+              <div class="mb-4">
+                {group.label && <p class="mb-1 px-3 text-xs font-semibold tracking-wide text-label">{group.label}</p>}
+                <ul class="space-y-0.5">
+                  {group.items.map((item) => {
+                    const current = active === item.key;
+                    return (
+                      <li>
+                        <a href={item.href} aria-current={current ? 'page' : undefined}
+                          class:list={['flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm',
+                            current ? 'bg-tint font-semibold text-ink' : 'text-muted hover:bg-subtle hover:text-ink']}>
+                          {item.icon
+                            ? <Icon name={item.icon} size={18} />
+                            : <span class:list={['ml-1 mr-1 size-2 shrink-0 rounded-full', item.enabled && !item.soon ? 'led' : 'border border-control']}
+                                title={item.soon ? undefined : item.enabled ? '已啟用' : '未啟用'} />}
+                          <span class="min-w-0 flex-1 truncate">{item.label}</span>
+                          {item.soon && <span class="rounded border border-line px-1.5 text-[11px] leading-5 text-label">即將推出</span>}
+                          {!item.icon && !item.soon && <span class="sr-only">{item.enabled ? '（已啟用）' : '（未啟用）'}</span>}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            {owner && (
+              <a href="/dashboard/owner" class="flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm text-muted hover:bg-subtle hover:text-ink sm:hidden">
+                <Icon name="crown" size={18} />擁有者面板
+              </a>
+            )}
+          </nav>
+        </aside>
+      )}
+      <main id="main-content" tabindex="-1" class="min-w-0 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-10">
+        <slot />
+      </main>
+    </div>
+
+    <script>
+      const toggle = document.querySelector<HTMLButtonElement>('[data-sidebar-toggle]');
+      const sidebar = document.querySelector<HTMLElement>('[data-sidebar]');
+      if (toggle && sidebar) {
+        const set = (open: boolean) => {
+          sidebar.toggleAttribute('data-open', open);
+          toggle.setAttribute('aria-expanded', String(open));
+          toggle.setAttribute('aria-label', open ? '關閉後台選單' : '開啟後台選單');
+          document.body.style.overflow = open ? 'hidden' : '';
+        };
+        toggle.addEventListener('click', () => set(!sidebar.hasAttribute('data-open')));
+        document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && sidebar.hasAttribute('data-open')) { set(false); toggle.focus(); } });
+        matchMedia('(min-width: 64rem)').addEventListener('change', (event) => { if (event.matches) set(false); });
+      }
+    </script>
+  </body>
+</html>

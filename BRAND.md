@@ -11,7 +11,7 @@ Mochi 名稱、Logo、頭像及相關品牌識別保留權利，不包含在網�
 | 項目 | 已確認資訊 | 授權範圍與剩餘事項 |
 | --- | --- | --- |
 | `public/mochi-avatar.png` | 維護者已確認為自行設計的 Mochi 品牌頭像，目前也用作 Favicon | 保留品牌素材權利，不包含在網站程式碼的 MIT 授權內。 |
-| `src/components/Icon.astro` 的全部 13 個通用圖示 | 統一取自 Lucide 官方 Commit `03f11e2d6adc319ea21e9a1d5820a99cd3767257`，保留完整 SVG 幾何元素；外層沿用本站尺寸與線條樣式 | 第三方圖示，適用上游 ISC 與所列 Feather 衍生 MIT 條款；名稱對照、固定來源及完整授權見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。 |
+| `src/components/Icon.astro` 的全部 25 個通用圖示 | 統一取自 Lucide 官方 Commit `03f11e2d6adc319ea21e9a1d5820a99cd3767257`，保留完整 SVG 幾何元素；外層沿用本站尺寸與線條樣式 | 第三方圖示，適用上游 ISC 與所列 Feather 衍生 MIT 條款；名稱對照、固定來源及完整授權見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。 |
 
 舊佔位素材 `public/favicon.svg` 已移除，原先來源未確認的通用圖示已全部替換。既有 Git 歷史保留不變；目前版本的來源紀錄不回溯證明歷史素材的來源或授權。
 

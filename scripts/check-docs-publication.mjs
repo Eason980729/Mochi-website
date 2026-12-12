@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { getPublicationStatus } from '../src/data/docs-publication.ts';
 import { site } from '../src/data/site.ts';
+import { staticOutput } from './static-output.mjs';
 
 // Integration fixtures live only in a disposable copy. Real documents/statuses are never edited.
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -66,7 +67,7 @@ async function files(directory) {
 
 async function outputText() {
   let text = '';
-  for (const path of await files(join(sandbox, 'dist'))) {
+  for (const path of await files(join(sandbox, staticOutput))) {
     const bytes = await readFile(path);
     text += bytes.toString('utf8');
     // Pagefind fragments/indexes use gzip. Scan decoded bytes as well as public raw files.
@@ -80,7 +81,7 @@ async function outputText() {
 
 async function fragments() {
   const records = [];
-  for (const path of await files(join(sandbox, 'dist/pagefind'))) {
+  for (const path of await files(join(sandbox, staticOutput, 'pagefind'))) {
     if (!path.endsWith('.pf_fragment')) continue;
     const bytes = await readFile(path);
     const gzip = bytes.indexOf(Buffer.from([0x1f, 0x8b]));
@@ -92,7 +93,7 @@ async function fragments() {
 }
 
 async function assertPending(route, status) {
-  const html = await readFile(join(sandbox, 'dist', route, 'index.html'), 'utf8');
+  const html = await readFile(join(sandbox, staticOutput, route, 'index.html'), 'utf8');
   assert.ok(html.includes(`data-docs-publication="${status}"`), route);
   assert.ok(html.includes(status === 'review' ? '內容審核中' : '文件準備中'), route);
   const description = status === 'review'
@@ -138,7 +139,7 @@ async function assertApprovedDocuments(origin) {
   const development = await assertDevelopment(origin);
   const output = await outputText();
   const search = await fragments();
-  const sitemap = await readFile(join(sandbox, 'dist/sitemap-0.xml'), 'utf8');
+  const sitemap = await readFile(join(sandbox, staticOutput, 'sitemap-0.xml'), 'utf8');
   const sitemapPaths = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
     .map(([, url]) => new URL(url).pathname.replace(/\/$/, '')));
   const counts = { published: 0, review: 0, development: 0 };
@@ -148,7 +149,7 @@ async function assertApprovedDocuments(origin) {
   for (const [route, canary] of originalDocuments) {
     const status = getPublicationStatus(route);
     counts[status]++;
-    const html = await readFile(join(sandbox, 'dist', route, 'index.html'), 'utf8');
+    const html = await readFile(join(sandbox, staticOutput, route, 'index.html'), 'utf8');
     const fragment = search.find((entry) => new URL(entry.url, site.url).pathname.replace(/\/$/, '') === `/${route}`);
     assert.ok(html.includes('aria-label="文件導覽"'), `Missing sidebar: ${route}`);
     if (status === 'published') {
@@ -190,7 +191,7 @@ async function waitForBody(url, canary) {
 }
 
 async function assertNavigation() {
-  const output = join(sandbox, 'dist');
+  const output = join(sandbox, staticOutput);
   const paths = await files(output);
   const html = new Map(await Promise.all(paths.filter((path) => path.endsWith('.html')).map(async (path) => [path, await readFile(path, 'utf8')])));
   for (const [path, content] of html) {
@@ -211,7 +212,7 @@ async function assertNavigation() {
 }
 
 try {
-  for (const path of ['src', 'public', '.gitignore', 'astro.config.mjs', 'package.json', 'tsconfig.json']) {
+  for (const path of ['src', 'public', '.gitignore', 'astro.config.mjs', 'cloudflare.config.ts', 'package.json', 'tsconfig.json']) {
     await cp(join(root, path), join(sandbox, path), { recursive: true });
   }
   // Astro's dev compiler resolves styles against the project root; a cross-root symlink
@@ -306,7 +307,7 @@ try {
   const search = JSON.stringify(await fragments());
   for (const suffix of ['PUBLICMD', 'PUBLICMDX', 'REVOKEDBODY']) assert.ok(search.includes(marker(suffix)), `Published content absent from search: ${suffix}`);
   for (const route of [routes.review, routes.development, routes.default, 'docs/terms', 'docs/privacy']) assert.ok(!search.includes(`/${route}/`), `Pending page in search: ${route}`);
-  const sitemap = await readFile(join(sandbox, 'dist/sitemap-0.xml'), 'utf8');
+  const sitemap = await readFile(join(sandbox, staticOutput, 'sitemap-0.xml'), 'utf8');
   assert.ok(sitemap.includes(`/${routes.markdown}<`) && sitemap.includes(`/${routes.mdx}<`));
   for (const route of [routes.review, routes.development, routes.default, 'docs/terms', 'docs/privacy']) assert.ok(!sitemap.includes(`/${route}<`), `Pending page in Sitemap: ${route}`);
   console.log('PASS mixed production: approved Markdown/MDX render and are indexed; pending bodies/metadata/code are absent; Sitemap excludes pending routes.');
@@ -328,7 +329,7 @@ try {
   for (const route of Object.values(routes)) await assertPending(route, route === routes.development ? 'development' : 'review');
   const emptySearch = JSON.stringify(await fragments());
   assert.ok(!emptySearch.includes('/docs/') && !emptySearch.includes('/publication-default'), 'Pending page indexed when no Docs are published.');
-  assert.ok(!(await readFile(join(sandbox, 'dist/sitemap-0.xml'), 'utf8')).includes('/docs/'));
+  assert.ok(!(await readFile(join(sandbox, staticOutput, 'sitemap-0.xml'), 'utf8')).includes('/docs/'));
   await assertNavigation();
   console.log('PASS revocation/zero approval: warm dev/build caches, MDX scripts/assets, Tailwind content, search and Sitemap disclose no fixture bodies.');
 

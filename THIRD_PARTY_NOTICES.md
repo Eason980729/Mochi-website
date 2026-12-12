@@ -32,7 +32,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Lucide：全部 13 個通用圖示
+## Lucide：全部 25 個通用圖示
 
 `src/components/Icon.astro` 的圖示均直接取自 Lucide 官方原始碼，固定於 Commit `03f11e2d6adc319ea21e9a1d5820a99cd3767257`，不依賴會變動的 `main` 分支。內嵌時保留 SVG 的全部幾何元素，外層沿用網站的 `currentColor`、尺寸與 1.5px 線寬。
 
@@ -51,6 +51,18 @@ SOFTWARE.
 | `sun` | [`sun`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/sun.svg) |
 | `moon` | [`moon`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/moon.svg) |
 | `book` | [`book-open`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/book-open.svg) |
+| `dashboard` | [`layout-dashboard`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/layout-dashboard.svg) |
+| `settings` | [`settings`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/settings.svg) |
+| `shield` | [`shield`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/shield.svg) |
+| `logs` | [`scroll-text`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/scroll-text.svg) |
+| `puzzle` | [`puzzle`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/puzzle.svg) |
+| `sparkles` | [`sparkles`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/sparkles.svg) |
+| `template` | [`layout-template`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/layout-template.svg) |
+| `logout` | [`log-out`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/log-out.svg) |
+| `crown` | [`crown`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/crown.svg) |
+| `lock` | [`lock-keyhole`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/lock-keyhole.svg) |
+| `back` | [`chevron-left`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/chevron-left.svg) |
+| `power` | [`circle-power`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/circle-power.svg) |
 
 此版本已將 `music.svg` 更名為 `sixteenth-notes.svg`，本站的 `music` 名稱保持不變。
 

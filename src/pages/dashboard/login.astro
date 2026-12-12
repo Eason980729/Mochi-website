@@ -1,0 +1,53 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import { oauthConfigured } from '../../lib/dashboard/discord';
+import { safeNext, sessionSecret } from '../../lib/dashboard/session';
+
+export const prerender = false;
+
+const next = safeNext(Astro.url.searchParams.get('next'));
+if (Astro.locals.user) return Astro.redirect(next);
+
+const errors: Record<string, string> = {
+  denied: '你取消了 Discord 授權，需要授權才能進入後台。',
+  state: '登入流程已逾時或無效，請再試一次。',
+  discord: '暫時無法向 Discord 取得資料，請稍後再試。',
+  config: '後台登入尚未設定完成，請聯絡網站管理員。',
+};
+const error = errors[Astro.url.searchParams.get('error') ?? ''];
+const signedOut = Astro.url.searchParams.has('signed_out');
+const ready = oauthConfigured() && Boolean(sessionSecret());
+const devLogin = import.meta.env.DEV;
+const query = `?next=${encodeURIComponent(next)}`;
+---
+<DashboardLayout title="登入">
+  <div class="mx-auto flex max-w-md flex-col items-center py-10 text-center sm:py-16">
+    <img src="/mochi-avatar.png" width="80" height="80" alt="" class="mb-6 size-20" />
+    <p class="pixel-label mb-2">SIGN IN</p>
+    <h1 class="mb-3 text-3xl">登入 Mochi 後台</h1>
+    <p class="mb-8 text-muted">使用 Discord 帳號登入後，就能管理你有權限的伺服器中 Mochi 的設定。</p>
+
+    {error && <p role="alert" class="mb-6 w-full rounded-md border border-line bg-subtle px-4 py-3 text-sm">{error}</p>}
+    {signedOut && !error && <p role="status" class="mb-6 w-full rounded-md bg-tint px-4 py-3 text-sm">你已登出。</p>}
+
+    {!ready && !devLogin && !error && (
+      <p role="alert" class="mb-6 w-full rounded-md border border-line bg-subtle px-4 py-3 text-sm">{errors.config}</p>
+    )}
+    {ready && (
+      <a href={`/api/auth/login${query}`}
+        class="inline-flex min-h-12 w-full items-center justify-center rounded-md bg-button px-6 font-semibold text-button-text hover:opacity-90">
+        使用 Discord 登入
+      </a>
+    )}
+    {devLogin && (
+      <a href={`/api/auth/dev-login${query}`}
+        class="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-md border border-control px-6 text-ink hover:bg-subtle">
+        以測試帳號登入（僅限本機開發）
+      </a>
+    )}
+    <p class="mt-8 text-xs leading-relaxed text-muted">
+      Mochi 只會讀取你的 Discord 名稱、頭像與所在伺服器清單，用來確認你能管理哪些伺服器，不會代你發送訊息。
+      詳見<a href="/docs/privacy" class="text-link underline underline-offset-2">隱私權政策</a>。
+    </p>
+  </div>
+</DashboardLayout>

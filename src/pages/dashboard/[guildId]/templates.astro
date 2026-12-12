@@ -1,0 +1,16 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import ComingSoon from '../../../components/dashboard/ComingSoon.astro';
+import { loadGuildContext, NOT_FOUND } from '../../../lib/dashboard/context';
+
+export const prerender = false;
+
+const context = await loadGuildContext(Astro);
+if (!context) return Astro.rewrite(NOT_FOUND);
+---
+<DashboardLayout title={`模板庫・${context.guild.name}`} context={context} active="templates">
+  <p class="pixel-label mb-2">TEMPLATES</p>
+  <h1 class="mb-2 text-3xl">模板庫</h1>
+  <p class="mb-8 text-muted">集中管理存好的訊息版面，歡迎訊息、客服單等功能都能直接套用。</p>
+  <ComingSoon />
+</DashboardLayout>

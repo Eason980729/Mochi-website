@@ -1,0 +1,24 @@
+{
+  "$comment": "Dashboard feature manifest, shared with the bot (Python) for validating settings. Settings drafts are filled in per feature in stage 3; bindings are never stored here.",
+  "features": [
+    { "id": "welcome", "name": "歡迎訊息", "scope": "global", "tabs": ["overview", "settings", "layout"], "status": "available" },
+    { "id": "reaction", "name": "反應身分組", "scope": "global", "tabs": ["overview", "data", "layout"], "status": "available" },
+    { "id": "delta", "name": "delta", "scope": "global", "tabs": ["overview", "settings"], "status": "available" },
+
+    { "id": "ai", "name": "AI 聊天", "scope": "optional", "tabs": ["overview", "settings"], "status": "available" },
+    { "id": "music", "name": "音樂", "scope": "optional", "tabs": ["overview", "settings"], "status": "available" },
+    { "id": "ticket-v2", "name": "客服單", "scope": "optional", "tabs": ["overview", "settings", "layout"], "status": "available" },
+    { "id": "valo", "name": "Valorant", "scope": "optional", "tabs": ["overview", "settings"], "status": "available" },
+    { "id": "manufacture", "name": "manufacture", "scope": "optional", "tabs": ["overview", "settings"], "status": "available" },
+
+    { "id": "live", "name": "直播通知", "scope": "custom", "tabs": ["overview", "settings", "layout"], "status": "available" },
+    { "id": "lottery", "name": "抽獎", "scope": "custom", "tabs": ["overview", "data", "layout"], "status": "available" },
+    { "id": "ticket", "name": "客服單 v1", "scope": "custom", "tabs": ["overview", "settings"], "status": "coming_soon" },
+    { "id": "weapon", "name": "weapon", "scope": "custom", "tabs": ["overview", "settings"], "status": "coming_soon" },
+    { "id": "customer", "name": "客戶消費統計", "scope": "custom", "tabs": ["overview", "data"], "status": "coming_soon" },
+
+    { "id": "scope", "name": "功能綁定", "scope": "owner", "tabs": ["overview"], "status": "available" },
+    { "id": "system", "name": "系統", "scope": "owner", "tabs": ["overview"], "status": "coming_soon" },
+    { "id": "presence", "name": "狀態", "scope": "owner", "tabs": ["overview"], "status": "available" }
+  ]
+}
