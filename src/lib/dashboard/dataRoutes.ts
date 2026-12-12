@@ -4,13 +4,15 @@
  * way the command checks it before the bot API is called. Server-side only.
  *
  * Permissions: every command below is `admin_only` in the bot (Discord Administrator, or a role
- * granted with /admin access), except /weapon search, which anyone may use. The dashboard only lets
- * in users who pass that same check (spec §3), and the bot checks the user again on each call.
+ * granted with /admin access), except /weapon search (anyone) and /ticket-v2 close (admins, or that
+ * button's support roles). The dashboard only lets in users who pass admin_only (spec §3), so no
+ * operation is looser than its command, and the bot checks the user again on each call.
  */
 import type { Role } from './botApi';
 import {
   LIVE_NAME_MAX, LIVE_PLATFORMS, LIVE_URL_MAX, LOTTERY_POOL_NAME_MAX, LOTTERY_PRIZE_NAME_MAX, LOTTERY_WEIGHT_MAX,
-  REACTION_EMOJI_MAX, REACTION_LABEL_MAX, WEAPON_TYPES,
+  REACTION_EMOJI_MAX, REACTION_LABEL_MAX, WEAPON_TYPES, CHANNEL_NAME_MAX, normalizeName,
+  TICKET_V2_BUTTON_NAME_MAX, TICKET_V2_FIELD_NAME_MAX, TICKET_V2_MODES, TICKET_V2_STYLES,
 } from './data';
 
 export type Method = 'GET' | 'POST' | 'DELETE';
@@ -32,6 +34,8 @@ export interface DataOperation {
   query?: string[];
   /** Needs the role list to validate. */
   needsRoles?: boolean;
+  /** Answers with a file download instead of JSON. */
+  file?: boolean;
   validate?: (body: Record<string, unknown>, context: DataContext) => Checked;
 }
 
@@ -111,7 +115,60 @@ export const operations: DataOperation[] = [
   {
     feature: 'weapon', method: 'GET', pattern: /^\/weapon\/codes$/, command: '/weapon search', query: ['q', 'type', 'page'],
   },
+
+  // ---- ticket (v1) — its own paths and data, nothing shared with ticket-v2 ---------------------
+  { feature: 'ticket', method: 'GET', pattern: /^\/ticket\/tickets$/, command: '/ticket csv（依編號或使用者查詢）', query: ['q', 'status', 'page'] },
+  { feature: 'ticket', method: 'GET', pattern: new RegExp(`^/ticket/tickets/${ID}/csv$`), command: '/ticket csv', file: true },
+  { feature: 'ticket', method: 'POST', pattern: new RegExp(`^/ticket/tickets/${ID}/rename$`), command: '/ticket rename', validate: (body) => renameCheck(body) },
+  { feature: 'ticket', method: 'POST', pattern: new RegExp(`^/ticket/tickets/${ID}/close$`), command: '/ticket close' },
+
+  // ---- ticket-v2 — its own paths and data, nothing shared with ticket v1 ------------------------
+  { feature: 'ticket-v2', method: 'GET', pattern: /^\/ticket-v2\/buttons$/, command: '/ticket-v2 button-add 等的現況' },
+  {
+    feature: 'ticket-v2', method: 'POST', pattern: /^\/ticket-v2\/buttons$/, command: '/ticket-v2 button-add',
+    validate: (body) => {
+      const name = normalizeName(String(body.name ?? ''));
+      const style = body.style ?? 'secondary';
+      return check([
+        ['name', !name ? '請輸入有效的按鈕名稱。' : name.length > TICKET_V2_BUTTON_NAME_MAX ? `按鈕名稱最多 ${TICKET_V2_BUTTON_NAME_MAX} 字。` : null],
+        ['mode', Object.hasOwn(TICKET_V2_MODES, String(body.mode)) ? null : '請選擇開單方式。'],
+        ['style', Object.hasOwn(TICKET_V2_STYLES, String(style)) ? null : '請選擇按鈕顏色。'],
+      ], { name, mode: body.mode, style });
+    },
+  },
+  {
+    feature: 'ticket-v2', method: 'POST', pattern: new RegExp(`^/ticket-v2/buttons/${ID}/style$`), command: '/ticket-v2 button-style',
+    validate: (body) => check([['style', Object.hasOwn(TICKET_V2_STYLES, String(body.style)) ? null : '請選擇按鈕顏色。']], { style: body.style }),
+  },
+  { feature: 'ticket-v2', method: 'DELETE', pattern: new RegExp(`^/ticket-v2/buttons/${ID}$`), command: '/ticket-v2 button-remove' },
+  {
+    feature: 'ticket-v2', method: 'POST', pattern: new RegExp(`^/ticket-v2/buttons/${ID}/fields$`), command: '/ticket-v2 field-add',
+    validate: (body) => {
+      const name = normalizeName(String(body.name ?? ''));
+      return check([['name', !name ? '請輸入有效的欄位名稱。' : name.length > TICKET_V2_FIELD_NAME_MAX ? `欄位名稱最多 ${TICKET_V2_FIELD_NAME_MAX} 字。` : null]], { name });
+    },
+  },
+  { feature: 'ticket-v2', method: 'DELETE', pattern: new RegExp(`^/ticket-v2/buttons/${ID}/fields/${ID}$`), command: '/ticket-v2 field-remove' },
+  {
+    feature: 'ticket-v2', method: 'POST', pattern: new RegExp(`^/ticket-v2/buttons/${ID}/roles$`), command: '/ticket-v2 role-add', needsRoles: true,
+    // The command takes any role; @everyone is left out here, which is stricter, never looser.
+    validate: (body, { roles }) => {
+      const role = roles.find((item) => item.id === body.roleId && item.position > 0);
+      return check([['roleId', role ? null : '請選擇身分組。']], { roleId: role?.id });
+    },
+  },
+  { feature: 'ticket-v2', method: 'DELETE', pattern: new RegExp(`^/ticket-v2/buttons/${ID}/roles/${ID}$`), command: '/ticket-v2 role-remove' },
+  { feature: 'ticket-v2', method: 'GET', pattern: /^\/ticket-v2\/tickets$/, command: '/ticket-v2 csv（依編號或使用者查詢）', query: ['q', 'status', 'page'] },
+  { feature: 'ticket-v2', method: 'GET', pattern: new RegExp(`^/ticket-v2/tickets/${ID}/csv$`), command: '/ticket-v2 csv', file: true },
+  { feature: 'ticket-v2', method: 'POST', pattern: new RegExp(`^/ticket-v2/tickets/${ID}/rename$`), command: '/ticket-v2 rename', validate: (body) => renameCheck(body) },
+  { feature: 'ticket-v2', method: 'POST', pattern: new RegExp(`^/ticket-v2/tickets/${ID}/close$`), command: '/ticket-v2 close' },
 ];
+
+/** /ticket rename and /ticket-v2 rename: a name without the ticket number (the bot adds it). */
+function renameCheck(body: Record<string, unknown>): Checked {
+  const name = normalizeName(String(body.name ?? ''));
+  return check([['name', !name ? '請輸入有效的頻道名稱。' : name.length > CHANNEL_NAME_MAX ? `頻道名稱最多 ${CHANNEL_NAME_MAX} 字。` : null]], { name });
+}
 
 /** Query values are checked too: free text is capped, the type must be one of the bot's. */
 export function cleanQuery(operation: DataOperation, search: URLSearchParams) {
@@ -122,6 +179,7 @@ export function cleanQuery(operation: DataOperation, search: URLSearchParams) {
     if (key === 'page' && /^\d{1,5}$/.test(value)) query.set(key, value);
     if (key === 'q') query.set(key, value.slice(0, 50));
     if (key === 'type' && WEAPON_TYPES.includes(value as never)) query.set(key, value);
+    if (key === 'status' && (value === 'open' || value === 'closed')) query.set(key, value);
   }
   return query;
 }

@@ -6,7 +6,9 @@ import ReactionData from '../../../../components/dashboard/islands/ReactionData.
 import LiveData from '../../../../components/dashboard/islands/LiveData.svelte';
 import LotteryData from '../../../../components/dashboard/islands/LotteryData.svelte';
 import WeaponData from '../../../../components/dashboard/islands/WeaponData.svelte';
-import type { LiveData as LiveRecords, LotteryData as LotteryRecords, Page, ReactionPanel, WeaponCode } from '../../../../lib/dashboard/data';
+import TicketV1Data from '../../../../components/dashboard/islands/TicketV1Data.svelte';
+import TicketV2Data from '../../../../components/dashboard/islands/TicketV2Data.svelte';
+import type { LiveData as LiveRecords, LotteryData as LotteryRecords, Page, ReactionPanel, TicketV1, TicketV2, TicketV2Buttons, WeaponCode } from '../../../../lib/dashboard/data';
 import { getBotApi, type Channel } from '../../../../lib/dashboard/botApi';
 import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
 import { featureTabs, isTabReady, scopeLabels } from '../../../../lib/dashboard/manifest';
@@ -63,16 +65,22 @@ if (ready && tab.id === 'settings') {
 }
 // Data tab: the first view of the feature's records (each list call mirrors a command, spec §7).
 let records: unknown = null;
+let ticketV2Buttons: TicketV2Buttons | null = null;
 let recordChannels: { id: string; name: string }[] = [];
 let recordRoles: { id: string; name: string; color: number; manageable: boolean }[] = [];
 if (ready && tab.id === 'data') {
-  const paths: Record<string, string> = { reaction: '/reaction/panels', live: '/live/streamers', lottery: '/lottery', weapon: '/weapon/codes' };
-  const [data, channels, roles] = await Promise.all([
+  const paths: Record<string, string> = {
+    reaction: '/reaction/panels', live: '/live/streamers', lottery: '/lottery', weapon: '/weapon/codes',
+    ticket: '/ticket/tickets', 'ticket-v2': '/ticket-v2/tickets',
+  };
+  const [data, channels, roles, buttons] = await Promise.all([
     api.data(user.id, guild.id, 'GET', paths[feature.id]),
     api.getChannels(user.id, guild.id),
-    feature.id === 'reaction' ? api.getRoles(user.id, guild.id) : Promise.resolve([]),
+    feature.id === 'reaction' || feature.id === 'ticket-v2' ? api.getRoles(user.id, guild.id) : Promise.resolve([]),
+    feature.id === 'ticket-v2' ? api.data<TicketV2Buttons>(user.id, guild.id, 'GET', '/ticket-v2/buttons') : Promise.resolve(null),
   ]);
   records = data;
+  ticketV2Buttons = buttons;
   recordChannels = channels.map(({ id, name }) => ({ id, name }));
   recordRoles = roles.filter((role) => role.id !== guild.id).sort((a, b) => b.position - a.position)
     .map(({ id, name, color, manageable }) => ({ id, name, color, manageable }));
@@ -187,6 +195,8 @@ const descriptions: Record<string, string> = {
           {feature.id === 'reaction' && <ReactionData client:only="svelte" guildId={guild.id} initial={records as ReactionPanel[]} channels={recordChannels} roles={recordRoles}><p slot="fallback" class="text-muted">載入中…</p></ReactionData>}
           {feature.id === 'live' && <LiveData client:only="svelte" guildId={guild.id} initial={records as LiveRecords} channels={recordChannels} settingsUrl={`${base}/settings`}><p slot="fallback" class="text-muted">載入中…</p></LiveData>}
           {feature.id === 'lottery' && <LotteryData client:only="svelte" guildId={guild.id} initial={records as LotteryRecords} channels={recordChannels}><p slot="fallback" class="text-muted">載入中…</p></LotteryData>}
+          {feature.id === 'ticket' && <TicketV1Data client:only="svelte" guildId={guild.id} initial={records as Page<TicketV1>}><p slot="fallback" class="text-muted">載入中…</p></TicketV1Data>}
+          {feature.id === 'ticket-v2' && ticketV2Buttons && <TicketV2Data client:only="svelte" guildId={guild.id} initialButtons={ticketV2Buttons} initialTickets={records as Page<TicketV2>} roles={recordRoles}><p slot="fallback" class="text-muted">載入中…</p></TicketV2Data>}
           {feature.id === 'weapon' && <WeaponData client:only="svelte" guildId={guild.id} initial={records as Page<WeaponCode>}><p slot="fallback" class="text-muted">載入中…</p></WeaponData>}
         </div>
       ) : (

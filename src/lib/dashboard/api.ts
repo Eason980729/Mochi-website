@@ -35,8 +35,19 @@ export async function requireGuild(context: APIContext): Promise<{ userId: strin
   return { userId: user.id, guildId };
 }
 
+const waitText = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.ceil(seconds % 60);
+  return minutes ? `${minutes} 分${rest ? ` ${rest} 秒` : '鐘'}` : `${rest} 秒`;
+};
+
 export function botError(error: unknown) {
   if (error instanceof BotApiError) {
+    // Discord rate limit (e.g. renaming a channel): say how long to wait.
+    if (error.status === 429) {
+      const wait = error.retryAfter ? `請在 ${waitText(error.retryAfter)}後再試。` : '請稍後再試。';
+      return json({ error: `${error.reason ?? 'Discord 暫時限制了這個操作。'}${wait}`, retryAfter: error.retryAfter ?? null }, 429);
+    }
     // The bot refused with its command's own explanation (e.g. "這個場次已經不是進行中。").
     if (error.reason && error.status && error.status < 500) return fail(error.status === 403 ? 403 : error.status === 404 ? 404 : 400, error.reason);
     if (error.reason && error.status === 503) return fail(503, error.reason);

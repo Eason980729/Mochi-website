@@ -11,11 +11,13 @@
     confirmLabel: string;
     typeToConfirm?: string;
     busy?: boolean;
+    /** Shown on the confirm button while busy, e.g. "正在備份…". */
+    busyLabel?: string;
     error?: string | null;
     onconfirm: () => void;
     oncancel: () => void;
   }
-  let { open, title, lines, confirmLabel, typeToConfirm, busy = false, error = null, onconfirm, oncancel }: Props = $props();
+  let { open, title, lines, confirmLabel, typeToConfirm, busy = false, busyLabel = '處理中…', error = null, onconfirm, oncancel }: Props = $props();
   let dialog: HTMLDialogElement | undefined = $state();
   let typed = $state('');
   const ready = $derived(!busy && (!typeToConfirm || typed.trim() === typeToConfirm));
@@ -46,7 +48,7 @@
       <button type="button" class="min-h-11 rounded-md px-4 text-sm text-muted hover:bg-subtle hover:text-ink disabled:opacity-40"
         disabled={busy} onclick={oncancel}>取消</button>
       <button type="submit" class="min-h-11 rounded-md bg-danger px-5 text-sm font-semibold text-surface hover:opacity-90 disabled:opacity-40"
-        disabled={!ready}>{busy ? '處理中…' : confirmLabel}</button>
+        disabled={!ready}>{busy ? busyLabel : confirmLabel}</button>
     </div>
   </form>
 </dialog>

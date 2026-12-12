@@ -8,6 +8,8 @@ import type {
   LiveData, LiveStreamer, LotteryData, LotteryPool, LotteryRecord, LotterySession, Page, ReactionPanel, WeaponCode,
 } from './data';
 import { REACTION_MAX_MAPPINGS, WEAPON_PAGE_SIZE } from './data';
+import { mockTicketV1, mockTicketV1Csv } from './mockTicketV1';
+import { mockTicketV2, mockTicketV2Csv, mockTicketV2Facts } from './mockTicketV2';
 
 interface MockStore {
   reaction: ReactionPanel[];
@@ -99,6 +101,7 @@ export function mockDataFacts(guildId: string) {
     reaction: { panels: data.reaction.length, mappings: data.reaction.reduce((sum, panel) => sum + panel.mappings.length, 0) },
     live: { streamers: data.live.streamers.length },
     lottery: { pools: data.lottery.pools.length, activeSessions: data.lottery.sessions.filter((session) => session.status === 'active').length },
+    'ticket-v2': mockTicketV2Facts(guildId),
   };
 }
 
@@ -115,11 +118,19 @@ const normalizeUrl = (url: string) => url.trim().replace(/\/+$/, '');
 
 type Body = Record<string, unknown>;
 
-export function mockData(guildId: string, method: string, path: string, body: Body, query: URLSearchParams): unknown {
-  const data = store(guildId);
+const routeOf = (method: string, path: string) => {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   // Paths are /feature/collection/:id/sub-collection-or-action/:id, so segments 2 and 4 are IDs.
-  const route = `${method} /${parts.map((part, index) => (index === 2 || index === 4 ? ':' : part)).join('/')}`;
+  return { parts, route: `${method} /${parts.map((part, index) => (index === 2 || index === 4 ? ':' : part)).join('/')}` };
+};
+
+/** `actorName` is who did it, for "closed by" fields. */
+export function mockData(guildId: string, method: string, path: string, body: Body, query: URLSearchParams, actorName = '測試管理員'): unknown {
+  const data = store(guildId);
+  const { parts, route } = routeOf(method, path);
+  // The two ticket features keep their own, separate data.
+  if (parts[0] === 'ticket') return mockTicketV1(guildId, actorName, route, parts, body, query);
+  if (parts[0] === 'ticket-v2') return mockTicketV2(guildId, actorName, route, parts, body, query);
 
   switch (route) {
     // ---- reaction ----
@@ -240,6 +251,14 @@ export function mockData(guildId: string, method: string, path: string, body: Bo
     }
   }
   throw new BotApiError(`Mock has no route ${route}`, 404);
+}
+
+/** File downloads (the CSV backups /ticket csv and /ticket-v2 csv send). */
+export function mockDataFile(guildId: string, path: string) {
+  const { parts, route } = routeOf('GET', path);
+  if (route === 'GET /ticket/tickets/:/csv') return mockTicketV1Csv(guildId, parts[2]);
+  if (route === 'GET /ticket-v2/tickets/:/csv') return mockTicketV2Csv(guildId, parts[2]);
+  throw new BotApiError(`Mock has no file ${route}`, 404);
 }
 
 function paginate<T>(items: T[], query: URLSearchParams, pageSize: number): Page<T> {

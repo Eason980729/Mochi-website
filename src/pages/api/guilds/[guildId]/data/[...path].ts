@@ -38,6 +38,18 @@ async function handle(context: APIContext, method: Method) {
       body = checked.body;
     }
     const botPath = path.split('/').map((part) => encodeURIComponent(part)).join('/');
+    if (operation.file) {
+      const file = await api.dataFile(access.userId, access.guildId, botPath);
+      const ascii = file.filename.replace(/[^\w.-]/g, '_');
+      return new Response(file.body, {
+        headers: {
+          'Content-Type': file.type,
+          'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
     const query = method === 'GET' ? cleanQuery(operation, context.url.searchParams) : undefined;
     return json(await api.data(access.userId, access.guildId, method, botPath, method === 'GET' ? undefined : body, query));
   } catch (error) {

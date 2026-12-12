@@ -129,3 +129,92 @@ export interface Page<T> {
 }
 
 export const WEAPON_PAGE_SIZE = 20;
+
+// ---- Discord ------------------------------------------------------------------------------------
+/** Discord allows a channel to be renamed about twice per 10 minutes. */
+export const CHANNEL_RENAME_LIMIT = { count: 2, windowSeconds: 600 };
+export const CHANNEL_NAME_MAX = 100;
+/** A rename the bot made: the ticket as it is now, and the channel's new name. */
+export interface RenameResult<T> {
+  ticket: T;
+  channelName: string;
+}
+
+// ---- ticket (v1, /ticket) — independent of ticket-v2 --------------------------------------------
+export type TicketStatus = 'open' | 'closed';
+export const TICKET_PAGE_SIZE = 20;
+export interface TicketV1 {
+  /** /ticket's own numbering (ticket_counters), unrelated to ticket-v2's. */
+  number: number;
+  channelId: string;
+  /** Current channel name for an open ticket; null when closed or the channel is gone. */
+  channelName: string | null;
+  ownerId: string;
+  /** Display name, or null when the member has left. */
+  ownerName: string | null;
+  /** 「客服需求」 from the opening form (tickets.ticket_requirement). */
+  requirement: string;
+  status: TicketStatus;
+  createdAt: string;
+  closedAt: string | null;
+  closedByName: string | null;
+  /** A CSV backup exists (made when the ticket was closed). */
+  hasCsv: boolean;
+}
+/** /ticket rename: "<number>__<label>", cut to 100 characters (format_ticket_channel_name). */
+export const ticketV1ChannelName = (number: number, label: string) => {
+  const prefix = `${number}__`;
+  return `${prefix}${normalizeName(label).slice(0, CHANNEL_NAME_MAX - prefix.length)}`;
+};
+
+// ---- ticket-v2 (/ticket-v2) — independent of ticket v1 ------------------------------------------
+export const TICKET_V2_MAX_BUTTONS = 25;
+export const TICKET_V2_BUTTON_NAME_MAX = 80;
+export const TICKET_V2_MAX_FIELDS = 5;
+export const TICKET_V2_FIELD_NAME_MAX = 45;
+export const TICKET_V2_MODES = { direct: '直接開單', form: '表單開單' } as const;
+export type TicketV2Mode = keyof typeof TICKET_V2_MODES;
+export const TICKET_V2_STYLES = { primary: '藍色', secondary: '灰色', success: '綠色', danger: '紅色' } as const;
+export type TicketV2Style = keyof typeof TICKET_V2_STYLES;
+export interface TicketV2Button {
+  id: number;
+  name: string;
+  mode: TicketV2Mode;
+  style: TicketV2Style;
+  fields: { id: number; name: string }[];
+  roleIds: string[];
+}
+export interface TicketV2Buttons {
+  /** The panel has been posted with /ticket-v2 panel (the commands say so when it has not). */
+  panelPosted: boolean;
+  buttons: TicketV2Button[];
+}
+/** Role add/remove also syncs open tickets; the bot reports how that went. */
+export interface TicketV2RoleResult {
+  data: TicketV2Buttons;
+  message: string;
+}
+export interface TicketV2 {
+  number: number;
+  channelId: string;
+  channelName: string | null;
+  ownerId: string;
+  ownerName: string | null;
+  buttonName: string;
+  mode: TicketV2Mode;
+  /** Form answers, field name → value (empty for direct tickets). */
+  formData: Record<string, string>;
+  status: TicketStatus;
+  createdAt: string;
+  closedAt: string | null;
+  closedByName: string | null;
+  hasCsv: boolean;
+}
+/** Same as the bot's normalize_button_name: trimmed, inner whitespace collapsed. */
+export const normalizeName = (raw: string) => raw.trim().split(/\s+/).filter(Boolean).join(' ');
+/** /ticket-v2 rename: "<label>-00012" with the label lower-cased and slugged (format_ticket_channel_name). */
+export const ticketV2ChannelName = (label: string, number: number) => {
+  const suffix = `-${String(number).padStart(5, '0')}`;
+  const slug = normalizeName(label).toLowerCase().replace(/[^\p{L}\p{N}_\u4e00-\u9fff-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'ticket-v2';
+  return `${slug.slice(0, CHANNEL_NAME_MAX - suffix.length)}${suffix}`;
+};

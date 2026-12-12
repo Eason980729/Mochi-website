@@ -6,7 +6,7 @@
 import { BOT_API_MODE, BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, MOCK_OWNER_IDS } from 'astro:env/server';
 import { BotApiError } from './botApiError';
 import { features, getFeature } from './manifest';
-import { mockData, mockDataFacts, mockSetLiveChannel } from './mockData';
+import { mockData, mockDataFacts, mockDataFile, mockSetLiveChannel } from './mockData';
 import { defaultSettings, type GuildSettings } from './general';
 import type { ModuleOptions, ModuleValues } from './settings';
 import type { FeatureId, FeatureStates, GuildFeature } from './status';
@@ -57,6 +57,13 @@ export interface Role {
   manageable: boolean;
 }
 
+/** A downloaded file. */
+export interface DataFile {
+  filename: string;
+  type: string;
+  body: ArrayBuffer;
+}
+
 export interface BotApi {
   /** GET /users/:userId/guilds: guilds the bot is in where this user may open the dashboard. */
   getUserGuilds(userId: string): Promise<Guild[]>;
@@ -80,6 +87,8 @@ export interface BotApi {
    * BotApiError with the command's explanation in `reason`.
    */
   data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: URLSearchParams): Promise<T>;
+  /** A file from a data tab (the CSV backups of /ticket csv and /ticket-v2 csv). */
+  dataFile(userId: string, guildId: string, path: string): Promise<DataFile>;
   /** GET /owner/scope: every feature's bindings. The bot refuses anyone but the owner. */
   getOwnerScope(userId: string): Promise<ScopeBinding[]>;
   /** GET /guilds/:guildId/channels */
@@ -100,8 +109,6 @@ interface MockGuild extends Guild {
   facts: Partial<FeatureStates>;
   /** Stored settings per feature; missing keys fall back to the manifest default. */
   modules: Partial<Record<FeatureId, ModuleValues>>;
-  /** ticket-v2 panel buttons (only their count is shown, on the overview). */
-  ticketButtons: { id: number; name: string }[];
   settings: GuildSettings;
 }
 
@@ -130,7 +137,6 @@ const mockGuilds: MockGuild[] = [
       live: { channelId: '300000000000000002' },
       ticket: { accessRoleIds: ['200000000000000001'] },
     },
-    ticketButtons: [{ id: 1, name: '購買諮詢' }, { id: 2, name: '售後服務' }, { id: 3, name: '合作洽談' }],
     settings: { adminRoleIds: ['200000000000000002'] },
   },
   {
@@ -138,7 +144,6 @@ const mockGuilds: MockGuild[] = [
     bound: ['music', 'valo'],
     facts: {},
     modules: { delta: { channelId: '300000000000000008' } },
-    ticketButtons: [],
     settings: { ...defaultSettings },
   },
   {
@@ -146,7 +151,6 @@ const mockGuilds: MockGuild[] = [
     bound: [],
     facts: {},
     modules: {},
-    ticketButtons: [],
     settings: { ...defaultSettings },
   },
 ];
@@ -273,10 +277,17 @@ export class MockBotApi implements BotApi {
     }));
   }
 
-  async data<T>(_userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown = {}, query = new URLSearchParams()) {
+  async data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown = {}, query = new URLSearchParams()) {
     const guild = this.guild(guildId);
     if (path.startsWith('/live') && guild.bound.includes('live')) mockSetLiveChannel(guildId, this.moduleValues(guild, 'live').channelId as string | null);
-    return structuredClone(mockData(guildId, method, path, (body ?? {}) as Record<string, unknown>, query)) as T;
+    const actor = userId === MOCK_MEMBER_ID ? '測試成員' : '測試管理員';
+    return structuredClone(mockData(guildId, method, path, (body ?? {}) as Record<string, unknown>, query, actor)) as T;
+  }
+
+  async dataFile(_userId: string, guildId: string, path: string) {
+    this.guild(guildId);
+    const file = mockDataFile(guildId, path);
+    return { filename: file.filename, type: 'text/csv; charset=utf-8', body: new TextEncoder().encode(file.body).buffer as ArrayBuffer };
   }
 
   async getChannels(_userId: string, guildId: string) {
@@ -315,7 +326,6 @@ export class MockBotApi implements BotApi {
       case 'customer': return { orderChannelId: values.orderChannelId as string | null };
       case 'manufacture': return { channelId: values.channelId as string | null, autoUpdate: Boolean(values.autoUpdate) };
       case 'ticket': return { ...base, accessRoles: (values.accessRoleIds as string[]).length } as FeatureStates[FeatureId];
-      case 'ticket-v2': return { ...base, buttons: guild.ticketButtons.length } as FeatureStates[FeatureId];
       case 'ai': return {
         enabled: Boolean(values.enabled),
         modelName: mockModels.find((model) => model.key === values.modelKey)?.name ?? null,
@@ -385,6 +395,13 @@ export class HttpBotApi implements BotApi {
     return this.request<ScopeBinding[]>(userId, '/owner/scope');
   }
 
+  async dataFile(userId: string, guildId: string, path: string) {
+    const response = await this.send(userId, `/guilds/${guildId}${path}`, {});
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? path.split('/').slice(-2).join('-');
+    return { filename, type: response.headers.get('content-type') ?? 'application/octet-stream', body: await response.arrayBuffer() };
+  }
+
   data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: URLSearchParams) {
     const search = query?.size ? `?${query}` : '';
     return this.request<T>(userId, `/guilds/${guildId}${path}${search}`, method === 'GET' ? {} : { method, body: JSON.stringify(body ?? {}) });
@@ -399,6 +416,10 @@ export class HttpBotApi implements BotApi {
   }
 
   private async request<T>(userId: string, path: string, init: RequestInit = {}): Promise<T> {
+    return (await this.send(userId, path, init)).json() as Promise<T>;
+  }
+
+  private async send(userId: string, path: string, init: RequestInit): Promise<Response> {
     const response = await fetch(new URL(path, this.baseUrl), {
       ...init,
       headers: {
@@ -410,11 +431,13 @@ export class HttpBotApi implements BotApi {
       },
     });
     if (!response.ok) {
-      // A refused command comes back as { error: "<the command's own message>" }.
-      const reason = await response.json().then((data: { error?: unknown }) => (typeof data.error === 'string' ? data.error : undefined), () => undefined);
-      throw new BotApiError(`Bot API ${response.status} for ${path}`, response.status, reason);
+      // A refused command comes back as { error: "<the command's own message>" }; a Discord rate
+      // limit (e.g. renaming a channel) as 429 with { error, retryAfter: <seconds> }.
+      const data = await response.json().catch(() => ({})) as { error?: unknown; retryAfter?: unknown };
+      throw new BotApiError(`Bot API ${response.status} for ${path}`, response.status,
+        typeof data.error === 'string' ? data.error : undefined, typeof data.retryAfter === 'number' ? data.retryAfter : undefined);
     }
-    return response.json() as Promise<T>;
+    return response;
   }
 }
 

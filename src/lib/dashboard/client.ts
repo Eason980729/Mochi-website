@@ -2,7 +2,7 @@
 
 export type PatchResult<T> =
   | { ok: true; data: T }
-  | { ok: false; message: string; errors: Record<string, string> };
+  | { ok: false; message: string; errors: Record<string, string>; rateLimited?: boolean };
 
 export const patchJson = <T,>(url: string, body: unknown) => sendJson<T>('PATCH', url, body);
 
@@ -33,11 +33,36 @@ export async function sendJson<T>(method: 'PATCH' | 'POST' | 'DELETE', url: stri
     if (response.status === 401) {
       return { ok: false, message: '登入已過期，請重新整理頁面後再登入。', errors: {} };
     }
-    return { ok: false, message: data.error ?? '操作失敗，請稍後再試。', errors: data.errors ?? {} };
+    return { ok: false, message: data.error ?? '操作失敗，請稍後再試。', errors: data.errors ?? {}, rateLimited: response.status === 429 };
   } catch {
     return { ok: false, message: '網路連線失敗，請檢查連線後再試。', errors: {} };
   }
 }
+
+/** Download a file from a dashboard API route (errors come back as JSON and are reported). */
+export async function downloadFile(url: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const response = await fetch(url, { credentials: 'same-origin' });
+    if (!response.ok) {
+      if (response.status === 401) return { ok: false, message: '登入已過期，請重新整理頁面後再登入。' };
+      const data = await response.json().catch(() => ({}));
+      return { ok: false, message: data.error ?? '下載失敗，請稍後再試。' };
+    }
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const name = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1];
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = name ? decodeURIComponent(name) : 'download';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    return { ok: true };
+  } catch {
+    return { ok: false, message: '網路連線失敗，請檢查連線後再試。' };
+  }
+}
+
+/** "00012", the way the bot shows ticket numbers. */
+export const ticketId = (number: number) => `#${String(number).padStart(5, '0')}`;
 
 /** Warn before leaving a form with unsaved changes. Returns the cleanup. */
 export function guardUnsaved(isDirty: () => boolean) {
