@@ -63,6 +63,12 @@ export interface Feature {
 
 export const features = manifest.features as Feature[];
 
+/**
+ * Parts on hold (spec §8, stage 4): the manifest and spec keep them, the dashboard does not show them.
+ * The "layout" tab and the template library come back by emptying this list.
+ */
+export const ON_HOLD = { tabs: ['layout'] as Tab[], templates: true };
+
 /** Standard tab order and labels; a feature shows only the tabs its manifest lists. */
 export const tabs: { id: Tab; label: string; stage: number }[] = [
   { id: 'overview', label: '概要', stage: 2 },
@@ -79,7 +85,8 @@ export const scopeLabels: Record<Exclude<Scope, 'owner'>, string> = {
 };
 
 export const getFeature = (id: string) => features.find((feature) => feature.id === id);
-export const featureTabs = (feature: Feature) => tabs.filter((tab) => feature.tabs.includes(tab.id));
+export const featureTabs = (feature: Feature) =>
+  tabs.filter((tab) => feature.tabs.includes(tab.id) && !ON_HOLD.tabs.includes(tab.id));
 
 /** Stage the dashboard has reached: tabs from later stages show "即將推出". */
 export const CURRENT_STAGE = 3;

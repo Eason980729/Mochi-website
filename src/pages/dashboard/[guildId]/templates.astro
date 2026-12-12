@@ -2,11 +2,13 @@
 import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 import ComingSoon from '../../../components/dashboard/ComingSoon.astro';
 import { loadGuildContext, NOT_FOUND } from '../../../lib/dashboard/context';
+import { ON_HOLD } from '../../../lib/dashboard/manifest';
 
 export const prerender = false;
 
 const context = await loadGuildContext(Astro);
-if (!context) return Astro.rewrite(NOT_FOUND);
+// On hold (spec §8, stage 4): answered like an unknown page until the template library is resumed.
+if (!context || ON_HOLD.templates) return Astro.rewrite(NOT_FOUND);
 ---
 <DashboardLayout title={`模板庫・${context.guild.name}`} context={context} active="templates">
   <p class="pixel-label mb-2">TEMPLATES</p>

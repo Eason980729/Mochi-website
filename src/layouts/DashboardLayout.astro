@@ -6,7 +6,7 @@ import GuildBadge from '../components/dashboard/GuildBadge.astro';
 import { site } from '../data/site';
 import { avatarUrl } from '../lib/dashboard/discord';
 import type { GuildContext } from '../lib/dashboard/context';
-import { scopeLabels } from '../lib/dashboard/manifest';
+import { ON_HOLD, scopeLabels } from '../lib/dashboard/manifest';
 import type { SessionUser } from '../lib/dashboard/session';
 import { themeBootstrap } from '../scripts/theme-bootstrap';
 import '@fontsource/huninn/400.css';
@@ -43,7 +43,7 @@ const groups: { label?: string; items: NavItem[] }[] = context ? [
       configured: feature.configured, soon: feature.status === 'coming_soon',
     })),
   })).filter((group) => group.items.length > 0),
-  { items: [{ key: 'templates', label: '模板庫', href: `${base}/templates`, icon: 'template' }] },
+  ...(ON_HOLD.templates ? [] : [{ items: [{ key: 'templates', label: '模板庫', href: `${base}/templates`, icon: 'template' as const }] }]),
 ] : [];
 ---
 
