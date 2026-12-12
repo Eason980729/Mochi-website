@@ -8,7 +8,8 @@ import LotteryData from '../../../../components/dashboard/islands/LotteryData.sv
 import WeaponData from '../../../../components/dashboard/islands/WeaponData.svelte';
 import TicketV1Data from '../../../../components/dashboard/islands/TicketV1Data.svelte';
 import TicketV2Data from '../../../../components/dashboard/islands/TicketV2Data.svelte';
-import type { LiveData as LiveRecords, LotteryData as LotteryRecords, Page, ReactionPanel, TicketV1, TicketV2, TicketV2Buttons, WeaponCode } from '../../../../lib/dashboard/data';
+import CustomerData from '../../../../components/dashboard/islands/CustomerData.svelte';
+import type { Customer, ImportJob, LiveData as LiveRecords, LotteryData as LotteryRecords, Page, ReactionPanel, TicketV1, TicketV2, TicketV2Buttons, WeaponCode } from '../../../../lib/dashboard/data';
 import { getBotApi, type Channel } from '../../../../lib/dashboard/botApi';
 import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
 import { featureTabs, isTabReady, scopeLabels } from '../../../../lib/dashboard/manifest';
@@ -68,10 +69,11 @@ let records: unknown = null;
 let ticketV2Buttons: TicketV2Buttons | null = null;
 let recordChannels: { id: string; name: string }[] = [];
 let recordRoles: { id: string; name: string; color: number; manageable: boolean }[] = [];
+let customerExtra: { job: ImportJob | null; orderChannelId: string | null; textChannels: { id: string; name: string }[] } | null = null;
 if (ready && tab.id === 'data') {
   const paths: Record<string, string> = {
     reaction: '/reaction/panels', live: '/live/streamers', lottery: '/lottery', weapon: '/weapon/codes',
-    ticket: '/ticket/tickets', 'ticket-v2': '/ticket-v2/tickets',
+    ticket: '/ticket/tickets', 'ticket-v2': '/ticket-v2/tickets', customer: '/customer/customers',
   };
   const [data, channels, roles, buttons] = await Promise.all([
     api.data(user.id, guild.id, 'GET', paths[feature.id]),
@@ -81,6 +83,14 @@ if (ready && tab.id === 'data') {
   ]);
   records = data;
   ticketV2Buttons = buttons;
+  if (feature.id === 'customer') {
+    const [job, values] = await Promise.all([
+      api.data<ImportJob | null>(user.id, guild.id, 'GET', '/customer/import'),
+      api.getModuleSettings(user.id, guild.id, 'customer'),
+    ]);
+    // import-history and clear-data take a text channel (text or announcement).
+    customerExtra = { job, orderChannelId: (values.orderChannelId as string | null) ?? null, textChannels: textChannelOptions(channels).map(({ id, name }) => ({ id, name })) };
+  }
   recordChannels = channels.map(({ id, name }) => ({ id, name }));
   recordRoles = roles.filter((role) => role.id !== guild.id).sort((a, b) => b.position - a.position)
     .map(({ id, name, color, manageable }) => ({ id, name, color, manageable }));
@@ -196,6 +206,7 @@ const descriptions: Record<string, string> = {
           {feature.id === 'live' && <LiveData client:only="svelte" guildId={guild.id} initial={records as LiveRecords} channels={recordChannels} settingsUrl={`${base}/settings`}><p slot="fallback" class="text-muted">載入中…</p></LiveData>}
           {feature.id === 'lottery' && <LotteryData client:only="svelte" guildId={guild.id} initial={records as LotteryRecords} channels={recordChannels}><p slot="fallback" class="text-muted">載入中…</p></LotteryData>}
           {feature.id === 'ticket' && <TicketV1Data client:only="svelte" guildId={guild.id} initial={records as Page<TicketV1>}><p slot="fallback" class="text-muted">載入中…</p></TicketV1Data>}
+          {feature.id === 'customer' && customerExtra && <CustomerData client:only="svelte" guildId={guild.id} initial={records as Page<Customer>} initialJob={customerExtra.job} channels={customerExtra.textChannels} orderChannelId={customerExtra.orderChannelId}><p slot="fallback" class="text-muted">載入中…</p></CustomerData>}
           {feature.id === 'ticket-v2' && ticketV2Buttons && <TicketV2Data client:only="svelte" guildId={guild.id} initialButtons={ticketV2Buttons} initialTickets={records as Page<TicketV2>} roles={recordRoles}><p slot="fallback" class="text-muted">載入中…</p></TicketV2Data>}
           {feature.id === 'weapon' && <WeaponData client:only="svelte" guildId={guild.id} initial={records as Page<WeaponCode>}><p slot="fallback" class="text-muted">載入中…</p></WeaponData>}
         </div>

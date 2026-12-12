@@ -7,6 +7,7 @@ import { BOT_API_MODE, BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET
 import { BotApiError } from './botApiError';
 import { features, getFeature } from './manifest';
 import { mockData, mockDataFacts, mockDataFile, mockSetLiveChannel } from './mockData';
+import { mockSetCustomerChannel } from './mockCustomer';
 import { defaultSettings, type GuildSettings } from './general';
 import type { ModuleOptions, ModuleValues } from './settings';
 import type { FeatureId, FeatureStates, GuildFeature } from './status';
@@ -119,7 +120,7 @@ const MOCK_MEMBER_ID = '000000000000000002';
 const mockGuilds: MockGuild[] = [
   {
     id: '100000000000000001', name: 'Mochi 測試伺服器', icon: null,
-    bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket', 'weapon'],
+    bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket', 'weapon', 'customer'],
     facts: {
       music: { panelChannelId: '300000000000000008' },
       'ticket-v2': { panelChannelId: '300000000000000002', buttons: 0 },
@@ -136,6 +137,7 @@ const mockGuilds: MockGuild[] = [
       manufacture: { channelId: '300000000000000009', autoUpdate: false },
       live: { channelId: '300000000000000002' },
       ticket: { accessRoleIds: ['200000000000000001'] },
+      customer: { orderChannelId: '300000000000000012' },
     },
     settings: { adminRoleIds: ['200000000000000002'] },
   },
@@ -162,6 +164,7 @@ const mockChannels: Channel[] = [
   { id: '300000000000000004', name: '管理', type: 4, parentId: null, position: 3 },
   { id: '300000000000000005', name: 'mochi-日誌', type: 0, parentId: '300000000000000004', position: 4 },
   { id: '300000000000000006', name: '管理員聊天', type: 0, parentId: '300000000000000004', position: 5 },
+  { id: '300000000000000012', name: '派單明細', type: 0, parentId: '300000000000000004', position: 5 },
   { id: '300000000000000007', name: '聊天', type: 4, parentId: null, position: 6 },
   { id: '300000000000000008', name: '一般', type: 0, parentId: '300000000000000007', position: 7 },
   { id: '300000000000000009', name: '遊戲討論', type: 0, parentId: '300000000000000007', position: 8 },
@@ -280,6 +283,7 @@ export class MockBotApi implements BotApi {
   async data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown = {}, query = new URLSearchParams()) {
     const guild = this.guild(guildId);
     if (path.startsWith('/live') && guild.bound.includes('live')) mockSetLiveChannel(guildId, this.moduleValues(guild, 'live').channelId as string | null);
+    if (path.startsWith('/customer') && guild.bound.includes('customer')) mockSetCustomerChannel(guildId, this.moduleValues(guild, 'customer').orderChannelId as string | null);
     const actor = userId === MOCK_MEMBER_ID ? '測試成員' : '測試管理員';
     return structuredClone(mockData(guildId, method, path, (body ?? {}) as Record<string, unknown>, query, actor)) as T;
   }

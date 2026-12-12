@@ -5,20 +5,23 @@
  *
  * Permissions: every command below is `admin_only` in the bot (Discord Administrator, or a role
  * granted with /admin access), except /weapon search (anyone) and /ticket-v2 close (admins, or that
- * button's support roles). The dashboard only lets in users who pass admin_only (spec §3), so no
+ * button's support roles), /customer query (anyone). The dashboard only lets in users who pass admin_only (spec §3), so no
  * operation is looser than its command, and the bot checks the user again on each call.
  */
-import type { Role } from './botApi';
+import type { Channel, Role } from './botApi';
+import { TEXT_CHANNEL_TYPES } from './settings';
 import {
   LIVE_NAME_MAX, LIVE_PLATFORMS, LIVE_URL_MAX, LOTTERY_POOL_NAME_MAX, LOTTERY_PRIZE_NAME_MAX, LOTTERY_WEIGHT_MAX,
   REACTION_EMOJI_MAX, REACTION_LABEL_MAX, WEAPON_TYPES, CHANNEL_NAME_MAX, normalizeName,
   TICKET_V2_BUTTON_NAME_MAX, TICKET_V2_FIELD_NAME_MAX, TICKET_V2_MODES, TICKET_V2_STYLES,
+  CUSTOMER_ALIAS_MAX, CUSTOMER_AMOUNT_MAX, CUSTOMER_REASON_MAX, displayCustomerName,
 } from './data';
 
 export type Method = 'GET' | 'POST' | 'DELETE';
 
 export interface DataContext {
   roles: Role[];
+  channels: Channel[];
 }
 
 type Checked = { body: Record<string, unknown> } | { errors: Record<string, string> };
@@ -34,6 +37,8 @@ export interface DataOperation {
   query?: string[];
   /** Needs the role list to validate. */
   needsRoles?: boolean;
+  /** Needs the channel list to validate. */
+  needsChannels?: boolean;
   /** Answers with a file download instead of JSON. */
   file?: boolean;
   validate?: (body: Record<string, unknown>, context: DataContext) => Checked;
@@ -162,7 +167,70 @@ export const operations: DataOperation[] = [
   { feature: 'ticket-v2', method: 'GET', pattern: new RegExp(`^/ticket-v2/tickets/${ID}/csv$`), command: '/ticket-v2 csv', file: true },
   { feature: 'ticket-v2', method: 'POST', pattern: new RegExp(`^/ticket-v2/tickets/${ID}/rename$`), command: '/ticket-v2 rename', validate: (body) => renameCheck(body) },
   { feature: 'ticket-v2', method: 'POST', pattern: new RegExp(`^/ticket-v2/tickets/${ID}/close$`), command: '/ticket-v2 close' },
+
+  // ---- customer --------------------------------------------------------------------------------
+  { feature: 'customer', method: 'GET', pattern: /^\/customer\/customers$/, command: '/customer query（列出全部）', query: ['q', 'page'] },
+  { feature: 'customer', method: 'GET', pattern: new RegExp(`^/customer/customers/${ID}$`), command: '/customer query' },
+  { feature: 'customer', method: 'GET', pattern: new RegExp(`^/customer/customers/${ID}/activities$`), command: '/customer query → 展開', query: ['page'] },
+  {
+    feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/customers/${ID}/adjust$`), command: '/customer adjust',
+    validate: (body) => {
+      const amount = body.amount;
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      const operation = String(body.operation);
+      const whole = typeof amount === 'number' && Number.isInteger(amount);
+      return check([
+        ['operation', ['add', 'deduct', 'set'].includes(operation) ? null : '請選擇調整方式。'],
+        // Same rules as the bot: a non-negative whole number; adding or deducting needs more than 0.
+        ['amount', !whole || amount < 0 || amount > CUSTOMER_AMOUNT_MAX ? '金額必須是可儲存的非負整數'
+          : operation !== 'set' && amount === 0 ? '添加或扣除的金額必須大於 0' : null],
+        ['reason', reason.length > CUSTOMER_REASON_MAX ? `備註不可超過 ${CUSTOMER_REASON_MAX} 個字` : null],
+      ], { operation, amount, reason: reason || null });
+    },
+  },
+  {
+    feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/customers/${ID}/rebind$`), command: '/customer rebind',
+    validate: (body) => check([['userId', /^\d{17,20}$/.test(String(body.userId)) ? null : '請選擇 Discord 成員。']], { userId: String(body.userId) }),
+  },
+  {
+    feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/customers/${ID}/aliases$`), command: '/customer alias',
+    validate: (body) => {
+      const alias = displayCustomerName(String(body.alias ?? ''));
+      return check([['alias', !alias ? '請輸入別名。' : alias.length > CUSTOMER_ALIAS_MAX ? `別名最多 ${CUSTOMER_ALIAS_MAX} 字。` : null]], { alias });
+    },
+  },
+  {
+    feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/customers/${ID}/merge$`), command: '/customer merge',
+    validate: (body) => check([['sourceId', Number.isInteger(body.sourceId) ? null : '請選擇要併入的客戶。']], { sourceId: body.sourceId }),
+  },
+  { feature: 'customer', method: 'GET', pattern: /^\/customer\/members$/, command: '成員選單（指令裡的 Discord 成員選擇器）', query: ['q'] },
+  { feature: 'customer', method: 'POST', pattern: /^\/customer\/links\/refresh$/, command: '/customer links' },
+  { feature: 'customer', method: 'POST', pattern: /^\/customer\/links\/confirm-all$/, command: '/customer links → 全部確認高可信配對' },
+  {
+    feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/links/${ID}/link$`), command: '/customer links → 確認／選擇成員',
+    validate: (body) => check([['userId', /^\d{17,20}$/.test(String(body.userId)) ? null : '請選擇 Discord 成員。']], { userId: String(body.userId) }),
+  },
+  { feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/links/${ID}/skip$`), command: '/customer links → 跳過' },
+  { feature: 'customer', method: 'GET', pattern: /^\/customer\/errors$/, command: '/customer errors（列出全部）', query: ['page'] },
+  { feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/messages/${ID}/retry$`), command: '/customer retry' },
+  { feature: 'customer', method: 'GET', pattern: /^\/customer\/import$/, command: '/customer import-history（目前的匯入）' },
+  { feature: 'customer', method: 'GET', pattern: new RegExp(`^/customer/import/${ID}$`), command: '/customer import-history（進度）' },
+  {
+    feature: 'customer', method: 'POST', pattern: /^\/customer\/import$/, command: '/customer import-history', needsChannels: true,
+    validate: (body, { channels }) => check([
+      ['channelId', textChannel(channels, body.channelId) ? null : '請選擇文字頻道。'],
+      ['dryRun', typeof body.dryRun === 'boolean' ? null : '請選擇是否只預覽。'],
+    ], { channelId: body.channelId, dryRun: body.dryRun }),
+  },
+  { feature: 'customer', method: 'GET', pattern: /^\/customer\/clear-preview$/, command: '/customer clear-data（預覽）', query: ['channelId'] },
+  {
+    feature: 'customer', method: 'POST', pattern: /^\/customer\/clear$/, command: '/customer clear-data', needsChannels: true,
+    validate: (body, { channels }) => check([['channelId', textChannel(channels, body.channelId) ? null : '請選擇文字頻道。']], { channelId: body.channelId }),
+  },
 ];
+
+/** The commands take a discord.TextChannel: text and announcement channels. */
+const textChannel = (channels: Channel[], id: unknown) => channels.some((channel) => channel.id === id && TEXT_CHANNEL_TYPES.includes(channel.type));
 
 /** /ticket rename and /ticket-v2 rename: a name without the ticket number (the bot adds it). */
 function renameCheck(body: Record<string, unknown>): Checked {
@@ -180,6 +248,7 @@ export function cleanQuery(operation: DataOperation, search: URLSearchParams) {
     if (key === 'q') query.set(key, value.slice(0, 50));
     if (key === 'type' && WEAPON_TYPES.includes(value as never)) query.set(key, value);
     if (key === 'status' && (value === 'open' || value === 'closed')) query.set(key, value);
+    if (key === 'channelId' && /^\d{17,20}$/.test(value)) query.set(key, value);
   }
   return query;
 }

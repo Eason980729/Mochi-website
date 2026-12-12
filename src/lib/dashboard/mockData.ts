@@ -10,6 +10,7 @@ import type {
 import { REACTION_MAX_MAPPINGS, WEAPON_PAGE_SIZE } from './data';
 import { mockTicketV1, mockTicketV1Csv } from './mockTicketV1';
 import { mockTicketV2, mockTicketV2Csv, mockTicketV2Facts } from './mockTicketV2';
+import { mockCustomer } from './mockCustomer';
 
 interface MockStore {
   reaction: ReactionPanel[];
@@ -120,8 +121,9 @@ type Body = Record<string, unknown>;
 
 const routeOf = (method: string, path: string) => {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
-  // Paths are /feature/collection/:id/sub-collection-or-action/:id, so segments 2 and 4 are IDs.
-  return { parts, route: `${method} /${parts.map((part, index) => (index === 2 || index === 4 ? ':' : part)).join('/')}` };
+  // Paths are /feature/collection/:id/sub-collection-or-action/:id: segment 2 is an ID when it is
+  // a number (/customer/links/refresh is an action), segment 4 always is (it can be an emoji).
+  return { parts, route: `${method} /${parts.map((part, index) => ((index === 2 && /^\d+$/.test(part)) || index === 4 ? ':' : part)).join('/')}` };
 };
 
 /** `actorName` is who did it, for "closed by" fields. */
@@ -131,6 +133,7 @@ export function mockData(guildId: string, method: string, path: string, body: Bo
   // The two ticket features keep their own, separate data.
   if (parts[0] === 'ticket') return mockTicketV1(guildId, actorName, route, parts, body, query);
   if (parts[0] === 'ticket-v2') return mockTicketV2(guildId, actorName, route, parts, body, query);
+  if (parts[0] === 'customer') return mockCustomer(guildId, actorName, route, parts, body, query);
 
   switch (route) {
     // ---- reaction ----

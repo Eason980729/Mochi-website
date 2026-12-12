@@ -218,3 +218,160 @@ export const ticketV2ChannelName = (label: string, number: number) => {
   const slug = normalizeName(label).toLowerCase().replace(/[^\p{L}\p{N}_\u4e00-\u9fff-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'ticket-v2';
   return `${slug.slice(0, CHANNEL_NAME_MAX - suffix.length)}${suffix}`;
 };
+
+// ---- customer (/customer) -----------------------------------------------------------------------
+/**
+ * Amounts are whole numbers and shown the way the bot shows them, f"${amount:,}": "$12,345",
+ * "$-1,234" (Python puts the sign after the $), no decimals.
+ */
+export const formatMoney = (amount: number) => `$${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+/** The bot stores int64; the browser can only count exactly up to 2^53 − 1, so the dashboard stops there. */
+export const CUSTOMER_AMOUNT_MAX = Number.MAX_SAFE_INTEGER;
+export const CUSTOMER_REASON_MAX = 500;
+export const CUSTOMER_ALIAS_MAX = 200;
+export const CUSTOMER_PAGE_SIZE = 20;
+/** services/customer_stats/vip.py VIP_TIERS (fixed in the bot). */
+export const VIP_TIERS = [
+  { minimum: 5_000, name: 'VIP 1' }, { minimum: 15_000, name: 'VIP 2' }, { minimum: 30_000, name: 'VIP 3' },
+  { minimum: 50_000, name: 'VIP 4' }, { minimum: 100_000, name: 'VIP 5' },
+] as const;
+export const vipLevel = (total: number) => [...VIP_TIERS].reverse().find((tier) => total >= tier.minimum)?.name ?? '一般';
+/** The bot's display_customer_name / normalize_customer_name (NFKC, whitespace collapsed; casefold to compare). */
+export const displayCustomerName = (value: string) => normalizeName(value.normalize('NFKC'));
+export const normalizeCustomerName = (value: string) => displayCustomerName(value).toLowerCase();
+
+export type AdjustmentOperation = 'add' | 'deduct' | 'set';
+/** Wording of /customer adjust's reply: 添加 $500, 扣除 $500, 重新設定為 $500. */
+export const ADJUSTMENT_LABELS: Record<AdjustmentOperation, string> = { add: '添加', deduct: '扣除', set: '重新設定為' };
+/** Balance after an adjustment, as the bot computes it, or the bot's refusal. */
+export function adjustedBalance(before: number, operation: AdjustmentOperation, amount: number): { after: number } | { error: string } {
+  if (!Number.isSafeInteger(amount) || amount < 0) return { error: '金額必須是可儲存的非負整數' };
+  if (operation !== 'set' && amount === 0) return { error: '添加或扣除的金額必須大於 0' };
+  const after = operation === 'add' ? before + amount : operation === 'deduct' ? before - amount : amount;
+  if (after < 0) return { error: `扣除後不可小於 $0（目前累積消費為 ${formatMoney(before)}）` };
+  if (!Number.isSafeInteger(after)) return { error: '調整後金額超過可儲存範圍' };
+  return { after };
+}
+
+export interface Customer {
+  id: number;
+  name: string;
+  aliases: string[];
+  discordUserId: string | null;
+  /** Display name of the bound member, or null when unbound or they left. */
+  memberName: string | null;
+  /** Valid orders (PARSED or UNLINKED, message not deleted), the bot's order_count. */
+  orderCount: number;
+  adjustmentCount: number;
+  /** Orders plus adjustments, the bot's total_spent. */
+  totalSpent: number;
+}
+export interface CustomerActivity {
+  type: 'order' | 'adjustment';
+  id: number;
+  occurredAt: string;
+  // order
+  amount?: number;
+  item?: string | null;
+  note?: string | null;
+  jumpUrl?: string;
+  // adjustment
+  operation?: AdjustmentOperation;
+  operationAmount?: number;
+  balanceAfter?: number;
+  actorName?: string;
+  reason?: string | null;
+}
+export interface AdjustmentResult {
+  customer: Customer;
+  operation: AdjustmentOperation;
+  operationAmount: number;
+  balanceBefore: number;
+  balanceAfter: number;
+}
+export interface Member {
+  id: string;
+  name: string;
+  username: string;
+}
+export interface RebindResult {
+  customer: Customer;
+  previousUserId: string | null;
+  previousName: string | null;
+}
+export type MatchStatus = 'high_confidence' | 'ambiguous' | 'low_confidence' | 'none';
+/** MATCH_STATUS_LABELS in the cog. */
+export const MATCH_STATUS_LABELS: Record<MatchStatus, string> = {
+  high_confidence: '高可信', ambiguous: '多個可能人選', low_confidence: '低可信，需人工確認', none: '沒有候選',
+};
+export interface LinkItem {
+  customer: Customer;
+  status: MatchStatus;
+  candidates: Member[];
+  /** Only for a single high-confidence match (MatchResult.suggested_user_id). */
+  suggestedUserId: string | null;
+  reason: string;
+}
+export interface ConfirmAllResult {
+  confirmed: number;
+  conflicts: number;
+  items: LinkItem[];
+}
+export type ReviewStatus = 'PARTIAL' | 'AMBIGUOUS' | 'INVALID';
+/** PARSE_STATUS_LABELS in the cog. */
+export const PARSE_STATUS_LABELS: Record<string, string> = {
+  PARSED: '已解析', PARTIAL: '資料不完整', UNLINKED: '尚未綁定 Discord', AMBIGUOUS: '資料有歧義', INVALID: '無法辨識',
+};
+export interface ReviewOrder {
+  messageId: string;
+  channelId: string;
+  status: ReviewStatus;
+  customerNameRaw: string | null;
+  amount: number | null;
+  reason: string | null;
+  updatedAt: string;
+  jumpUrl: string;
+}
+export interface RetryResult {
+  /** "這則訊息不像派單明細，未建立新資料。" */
+  ignored: boolean;
+  status: string | null;
+  reason: string | null;
+}
+/** ImportSummary in the bot, field for field. */
+export interface ImportSummary {
+  dryRun: boolean;
+  messagesScanned: number; candidateMessages: number; parsed: number; partial: number; ambiguous: number; invalid: number;
+  ordersImported: number; ordersUpdated: number; duplicateOrders: number; customersDiscovered: number;
+  linkedCustomers: number; unlinkedCustomers: number; ambiguousMatches: number; totalAmountImported: number; unexpectedErrors: number;
+}
+/** _import_summary_embed's fields, in order. */
+export const IMPORT_SUMMARY_FIELDS: [label: string, key: keyof ImportSummary, money?: boolean][] = [
+  ['掃描訊息數', 'messagesScanned'], ['候選派單數', 'candidateMessages'], ['成功解析', 'parsed'], ['資料不完整', 'partial'],
+  ['資料有歧義', 'ambiguous'], ['無法辨識', 'invalid'], ['新增訂單', 'ordersImported'], ['更新訂單', 'ordersUpdated'],
+  ['重複略過', 'duplicateOrders'], ['新發現客戶', 'customersDiscovered'], ['已綁定客戶', 'linkedCustomers'],
+  ['未綁定客戶', 'unlinkedCustomers'], ['配對有歧義', 'ambiguousMatches'], ['成功匯入總金額', 'totalAmountImported', true], ['非預期錯誤', 'unexpectedErrors'],
+];
+/** A history import running in the bot (spec §9: it runs as a job and reports progress). */
+export interface ImportJob {
+  id: number;
+  channelId: string;
+  dryRun: boolean;
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt: string | null;
+  /** Live progress while running; the channel's total is unknown until the end. */
+  messagesScanned: number;
+  candidateMessages: number;
+  summary: ImportSummary | null;
+  error: string | null;
+}
+export interface ClearPreview {
+  channelId: string;
+  orders: number;
+  activeAmount: number;
+  affectedCustomers: number;
+}
+export interface ClearResult extends ClearPreview {
+  customersRemoved: number;
+}

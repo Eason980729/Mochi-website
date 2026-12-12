@@ -32,8 +32,11 @@ async function handle(context: APIContext, method: Method) {
     const available = await api.getGuildFeatures(access.userId, access.guildId);
     if (!available.some((item) => item.id === feature.id)) return fail(404, '找不到這個功能。');
     if (operation.validate) {
-      const roles = operation.needsRoles ? await api.getRoles(access.userId, access.guildId) : [];
-      const checked = operation.validate(body, { roles });
+      const [roles, channels] = await Promise.all([
+        operation.needsRoles ? api.getRoles(access.userId, access.guildId) : [],
+        operation.needsChannels ? api.getChannels(access.userId, access.guildId) : [],
+      ]);
+      const checked = operation.validate(body, { roles, channels });
       if ('errors' in checked) return fail(400, '有些欄位需要修正。', checked.errors);
       body = checked.body;
     }

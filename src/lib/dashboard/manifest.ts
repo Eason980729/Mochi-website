@@ -91,7 +91,7 @@ export const featureTabs = (feature: Feature) =>
 /** Stage the dashboard has reached: tabs from later stages show "即將推出". */
 export const CURRENT_STAGE = 3;
 /** Stage 5 ships the data tabs in batches: these features' data tabs are ready. */
-export const DATA_READY = new Set(['reaction', 'live', 'lottery', 'weapon', 'ticket', 'ticket-v2']);
+export const DATA_READY = new Set(['reaction', 'live', 'lottery', 'weapon', 'ticket', 'ticket-v2', 'customer']);
 export const isTabReady = (feature: Feature, tab: Tab) =>
   tab === 'data'
     ? DATA_READY.has(feature.id)

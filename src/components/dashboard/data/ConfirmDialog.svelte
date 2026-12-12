@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   /**
    * Second confirmation for dangerous operations. With `typeToConfirm`, the confirm button stays
    * disabled until that exact text is typed (used for clearing data and merging).
@@ -14,10 +15,14 @@
     /** Shown on the confirm button while busy, e.g. "正在備份…". */
     busyLabel?: string;
     error?: string | null;
+    /** "danger" (default) for destructive actions; "default" for a plain confirmation. */
+    tone?: 'danger' | 'default';
+    /** Extra content under the lines, e.g. a before → after summary. */
+    children?: Snippet;
     onconfirm: () => void;
     oncancel: () => void;
   }
-  let { open, title, lines, confirmLabel, typeToConfirm, busy = false, busyLabel = '處理中…', error = null, onconfirm, oncancel }: Props = $props();
+  let { open, title, lines, confirmLabel, typeToConfirm, busy = false, busyLabel = '處理中…', error = null, tone = 'danger', children, onconfirm, oncancel }: Props = $props();
   let dialog: HTMLDialogElement | undefined = $state();
   let typed = $state('');
   const ready = $derived(!busy && (!typeToConfirm || typed.trim() === typeToConfirm));
@@ -36,6 +41,7 @@
     <div class="space-y-2 text-sm leading-relaxed text-muted">
       {#each lines as line}<p>{line}</p>{/each}
     </div>
+    {@render children?.()}
     {#if typeToConfirm}
       <label class="mt-4 block text-sm">
         <span class="mb-1 block">請輸入 <strong class="font-mono text-ink">{typeToConfirm}</strong> 確認</span>
@@ -47,7 +53,7 @@
     <div class="mt-6 flex flex-wrap justify-end gap-2">
       <button type="button" class="min-h-11 rounded-md px-4 text-sm text-muted hover:bg-subtle hover:text-ink disabled:opacity-40"
         disabled={busy} onclick={oncancel}>取消</button>
-      <button type="submit" class="min-h-11 rounded-md bg-danger px-5 text-sm font-semibold text-surface hover:opacity-90 disabled:opacity-40"
+      <button type="submit" class={['min-h-11 rounded-md px-5 text-sm font-semibold hover:opacity-90 disabled:opacity-40', tone === 'danger' ? 'bg-danger text-surface' : 'bg-button text-button-text']}
         disabled={!ready}>{busy ? busyLabel : confirmLabel}</button>
     </div>
   </form>
