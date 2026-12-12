@@ -2,6 +2,11 @@
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import ComingSoon from '../../../../components/dashboard/ComingSoon.astro';
 import ModuleSettings from '../../../../components/dashboard/islands/ModuleSettings.svelte';
+import ReactionData from '../../../../components/dashboard/islands/ReactionData.svelte';
+import LiveData from '../../../../components/dashboard/islands/LiveData.svelte';
+import LotteryData from '../../../../components/dashboard/islands/LotteryData.svelte';
+import WeaponData from '../../../../components/dashboard/islands/WeaponData.svelte';
+import type { LiveData as LiveRecords, LotteryData as LotteryRecords, Page, ReactionPanel, WeaponCode } from '../../../../lib/dashboard/data';
 import { getBotApi, type Channel } from '../../../../lib/dashboard/botApi';
 import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
 import { featureTabs, isTabReady, scopeLabels } from '../../../../lib/dashboard/manifest';
@@ -55,6 +60,22 @@ if (ready && tab.id === 'settings') {
     channels: textChannelOptions(channels),
     roles: roles.filter((role) => isAssignableRole(role, guild.id)).sort((a, b) => b.position - a.position).map(({ id, name, color }) => ({ id, name, color })),
   };
+}
+// Data tab: the first view of the feature's records (each list call mirrors a command, spec §7).
+let records: unknown = null;
+let recordChannels: { id: string; name: string }[] = [];
+let recordRoles: { id: string; name: string; color: number; manageable: boolean }[] = [];
+if (ready && tab.id === 'data') {
+  const paths: Record<string, string> = { reaction: '/reaction/panels', live: '/live/streamers', lottery: '/lottery', weapon: '/weapon/codes' };
+  const [data, channels, roles] = await Promise.all([
+    api.data(user.id, guild.id, 'GET', paths[feature.id]),
+    api.getChannels(user.id, guild.id),
+    feature.id === 'reaction' ? api.getRoles(user.id, guild.id) : Promise.resolve([]),
+  ]);
+  records = data;
+  recordChannels = channels.map(({ id, name }) => ({ id, name }));
+  recordRoles = roles.filter((role) => role.id !== guild.id).sort((a, b) => b.position - a.position)
+    .map(({ id, name, color, manageable }) => ({ id, name, color, manageable }));
 }
 const descriptions: Record<string, string> = {
   overview: '這個功能目前的設定狀態。',
@@ -160,6 +181,13 @@ const descriptions: Record<string, string> = {
               </ul>
             </aside>
           )}
+        </div>
+      ) : records !== null ? (
+        <div class="max-w-5xl">
+          {feature.id === 'reaction' && <ReactionData client:only="svelte" guildId={guild.id} initial={records as ReactionPanel[]} channels={recordChannels} roles={recordRoles}><p slot="fallback" class="text-muted">載入中…</p></ReactionData>}
+          {feature.id === 'live' && <LiveData client:only="svelte" guildId={guild.id} initial={records as LiveRecords} channels={recordChannels} settingsUrl={`${base}/settings`}><p slot="fallback" class="text-muted">載入中…</p></LiveData>}
+          {feature.id === 'lottery' && <LotteryData client:only="svelte" guildId={guild.id} initial={records as LotteryRecords} channels={recordChannels}><p slot="fallback" class="text-muted">載入中…</p></LotteryData>}
+          {feature.id === 'weapon' && <WeaponData client:only="svelte" guildId={guild.id} initial={records as Page<WeaponCode>}><p slot="fallback" class="text-muted">載入中…</p></WeaponData>}
         </div>
       ) : (
         <ComingSoon title={`${tab.label}・即將推出`} description={`${descriptions[tab.id]}這個分頁還在準備中，目前請繼續使用斜線指令設定。`} />

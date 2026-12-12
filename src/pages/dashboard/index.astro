@@ -31,7 +31,7 @@ const guilds = await api.getUserGuilds(user.id);
   ) : (
     <div class="pixel-card flex flex-col items-start gap-3 p-6">
       <h2 class="text-xl">還沒有可以管理的伺服器</h2>
-      <p class="text-muted">你需要在伺服器中擁有「管理伺服器」權限，或由管理員透過 <code class="font-mono">/admin</code> 授權。若 Mochi 還不在你的伺服器，請到<a href="/support" class="text-link underline underline-offset-2">支援頁</a>聯絡開發者取得邀請。</p>
+      <p class="text-muted">你需要在伺服器中擁有「管理員」權限，或持有由管理員透過 <code class="font-mono">/admin access</code> 授權的身分組。若 Mochi 還不在你的伺服器，請到<a href="/support" class="text-link underline underline-offset-2">支援頁</a>聯絡開發者取得邀請。</p>
     </div>
   )}
 

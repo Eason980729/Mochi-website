@@ -37,6 +37,9 @@ export async function requireGuild(context: APIContext): Promise<{ userId: strin
 
 export function botError(error: unknown) {
   if (error instanceof BotApiError) {
+    // The bot refused with its command's own explanation (e.g. "這個場次已經不是進行中。").
+    if (error.reason && error.status && error.status < 500) return fail(error.status === 403 ? 403 : error.status === 404 ? 404 : 400, error.reason);
+    if (error.reason && error.status === 503) return fail(503, error.reason);
     if (error.status === 403) return fail(403, '你沒有權限變更這項設定。');
     if (error.status === 404) return fail(404, '找不到這個項目。');
     if (error.status === 400 || error.status === 422) return fail(400, 'Mochi 拒絕了這個設定，請檢查內容。');

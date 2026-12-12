@@ -4,7 +4,9 @@
  * the bot. Every call carries the signed-in Discord user ID; the bot has the final say on access.
  */
 import { BOT_API_MODE, BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, MOCK_OWNER_IDS } from 'astro:env/server';
+import { BotApiError } from './botApiError';
 import { features, getFeature } from './manifest';
+import { mockData, mockDataFacts, mockSetLiveChannel } from './mockData';
 import { defaultSettings, type GuildSettings } from './general';
 import type { ModuleOptions, ModuleValues } from './settings';
 import type { FeatureId, FeatureStates, GuildFeature } from './status';
@@ -48,6 +50,11 @@ export interface Role {
   position: number;
   /** Bot or integration role that cannot be assigned. */
   managed: boolean;
+  /**
+   * The bot can give this role: it has Manage Roles and its highest role is above this one
+   * (the check /reaction add makes). Never true for @everyone or managed roles.
+   */
+  manageable: boolean;
 }
 
 export interface BotApi {
@@ -67,6 +74,12 @@ export interface BotApi {
   updateModuleSettings(userId: string, guildId: string, featureId: string, patch: ModuleValues): Promise<ModuleValues>;
   /** GET /guilds/:guildId/modules/:id/options: lists for settings with optionsFrom 'bot'. */
   getModuleOptions(userId: string, guildId: string, featureId: string): Promise<ModuleOptions>;
+  /**
+   * Data tabs (spec §7「資料分頁」): `path` is relative to /guilds/:guildId, e.g. "/live/streamers".
+   * Each write runs the same checks and side effects as its slash command; a refusal throws
+   * BotApiError with the command's explanation in `reason`.
+   */
+  data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: URLSearchParams): Promise<T>;
   /** GET /owner/scope: every feature's bindings. The bot refuses anyone but the owner. */
   getOwnerScope(userId: string): Promise<ScopeBinding[]>;
   /** GET /guilds/:guildId/channels */
@@ -75,12 +88,7 @@ export interface BotApi {
   getRoles(userId: string, guildId: string): Promise<Role[]>;
 }
 
-export class BotApiError extends Error {
-  constructor(message: string, readonly status?: number) {
-    super(message);
-    this.name = 'BotApiError';
-  }
-}
+export { BotApiError };
 
 // ---------------------------------------------------------------------------------------------
 // Mock: fake data for building the dashboard before the bot API exists. Changes are kept in
@@ -98,15 +106,16 @@ interface MockGuild extends Guild {
 }
 
 
+/** The non-owner dev-login account (src/pages/api/auth/dev-login.ts). */
+const MOCK_MEMBER_ID = '000000000000000002';
+
 const mockGuilds: MockGuild[] = [
   {
     id: '100000000000000001', name: 'Mochi 測試伺服器', icon: null,
-    bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket'],
+    bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket', 'weapon'],
     facts: {
-      reaction: { panels: 2, mappings: 5 },
       music: { panelChannelId: '300000000000000008' },
       'ticket-v2': { panelChannelId: '300000000000000002', buttons: 0 },
-      live: { channelId: null, streamers: 3 },
       ticket: { panelChannelId: '300000000000000002', accessRoles: 0 },
     },
     modules: {
@@ -156,6 +165,7 @@ const mockChannels: Channel[] = [
   { id: '300000000000000011', name: '閒聊', type: 0, parentId: null, position: 10 },
 ];
 
+/** Mochi's own role is at position 7: roles above it (伺服器擁有者) are ones the bot cannot give. */
 const mockRoles = (guildId: string): Role[] => [
   { id: guildId, name: '@everyone', color: 0, position: 0, managed: false },
   { id: '200000000000000001', name: '版主', color: 0x1B6E4C, position: 5, managed: false },
@@ -164,7 +174,8 @@ const mockRoles = (guildId: string): Role[] => [
   { id: '200000000000000004', name: '成員', color: 0, position: 2, managed: false },
   { id: '200000000000000005', name: '遊戲夥伴', color: 0x8B5CC4, position: 3, managed: false },
   { id: '200000000000000006', name: 'Mochi', color: 0x6FCF9B, position: 7, managed: true },
-];
+  { id: '200000000000000007', name: '伺服器擁有者', color: 0xD4A017, position: 8, managed: false },
+].map((role) => ({ ...role, manageable: role.id !== guildId && !role.managed && role.position < 7 }));
 
 /** Stand-in for the bot's chat model list (data/ai_models.json): each model has its own reasoning choices. */
 const mockModels = [
@@ -194,8 +205,14 @@ const emptyStates: FeatureStates = {
 export class MockBotApi implements BotApi {
   constructor(private readonly ownerIds: string[] = []) {}
 
-  async getUserGuilds(_userId: string) {
-    return mockGuilds.map(({ id, name, icon }) => ({ id, name, icon }));
+  /**
+   * The bot lists guilds where the user passes admin_only. In the mock, the non-owner test
+   * account (測試成員) is not an admin in 讀書會, so that guild is missing for them.
+   */
+  async getUserGuilds(userId: string) {
+    return mockGuilds
+      .filter((guild) => !(userId === MOCK_MEMBER_ID && guild.id === '100000000000000003'))
+      .map(({ id, name, icon }) => ({ id, name, icon }));
   }
 
   async getUserAccess(userId: string) {
@@ -256,6 +273,12 @@ export class MockBotApi implements BotApi {
     }));
   }
 
+  async data<T>(_userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown = {}, query = new URLSearchParams()) {
+    const guild = this.guild(guildId);
+    if (path.startsWith('/live') && guild.bound.includes('live')) mockSetLiveChannel(guildId, this.moduleValues(guild, 'live').channelId as string | null);
+    return structuredClone(mockData(guildId, method, path, (body ?? {}) as Record<string, unknown>, query)) as T;
+  }
+
   async getChannels(_userId: string, guildId: string) {
     this.guild(guildId);
     return mockChannels;
@@ -283,7 +306,8 @@ export class MockBotApi implements BotApi {
 
   /** What GET /features reports: facts, with the parts that are settings read from the settings. */
   private stateOf(guild: MockGuild, id: FeatureId): FeatureStates[FeatureId] {
-    const base = { ...emptyStates[id], ...guild.facts[id] } as Record<string, unknown>;
+    const fromData = mockDataFacts(guild.id) as Partial<Record<FeatureId, object>>;
+    const base = { ...emptyStates[id], ...guild.facts[id], ...fromData[id] } as Record<string, unknown>;
     if (!getFeature(id)?.settings) return base as FeatureStates[FeatureId];
     const values = this.moduleValues(guild, id);
     switch (id) {
@@ -361,6 +385,11 @@ export class HttpBotApi implements BotApi {
     return this.request<ScopeBinding[]>(userId, '/owner/scope');
   }
 
+  data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: URLSearchParams) {
+    const search = query?.size ? `?${query}` : '';
+    return this.request<T>(userId, `/guilds/${guildId}${path}${search}`, method === 'GET' ? {} : { method, body: JSON.stringify(body ?? {}) });
+  }
+
   getChannels(userId: string, guildId: string) {
     return this.request<Channel[]>(userId, `/guilds/${guildId}/channels`);
   }
@@ -380,7 +409,11 @@ export class HttpBotApi implements BotApi {
         ...init.headers,
       },
     });
-    if (!response.ok) throw new BotApiError(`Bot API ${response.status} for ${path}`, response.status);
+    if (!response.ok) {
+      // A refused command comes back as { error: "<the command's own message>" }.
+      const reason = await response.json().then((data: { error?: unknown }) => (typeof data.error === 'string' ? data.error : undefined), () => undefined);
+      throw new BotApiError(`Bot API ${response.status} for ${path}`, response.status, reason);
+    }
     return response.json() as Promise<T>;
   }
 }
