@@ -21,6 +21,8 @@
   --site-accent: #1B6E4C;
   --site-link: #1B6E4C;
   --site-tint: #DDF0E3;
+  /* Form errors (dashboard): ≥4.5:1 on bg and surface. */
+  --site-danger: #A8322A;
   --site-button-bg: #20212F;
   --site-button-text: #FBF6EC;
   /* Decorative only (1.7:1 on cream): never for text; pair with --site-led-ring in light mode. */
@@ -45,6 +47,7 @@
   --site-accent: #6FCF9B;
   --site-link: #9BE3BC;
   --site-tint: #1F3A2E;
+  --site-danger: #F2A49C;
   --site-button-bg: #6FCF9B;
   --site-button-text: #191A24;
   --site-led-ring: transparent;
@@ -67,6 +70,7 @@
     --site-accent: #6FCF9B;
     --site-link: #9BE3BC;
     --site-tint: #1F3A2E;
+  --site-danger: #F2A49C;
     --site-button-bg: #6FCF9B;
     --site-button-text: #191A24;
     --site-led-ring: transparent;

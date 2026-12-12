@@ -1,6 +1,7 @@
 ---
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import ComingSoon from '../../../../components/dashboard/ComingSoon.astro';
+import FeatureToggle from '../../../../components/dashboard/islands/FeatureToggle.svelte';
 import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
 import { featureTabs, scopeLabels } from '../../../../lib/dashboard/manifest';
 
@@ -15,6 +16,7 @@ if (!context || !feature || !tab) return Astro.rewrite(NOT_FOUND);
 
 const base = `/dashboard/${context.guild.id}/${feature.id}`;
 const soon = feature.status === 'coming_soon';
+const otherTabs = visibleTabs.filter((item) => item.id !== 'overview');
 const descriptions: Record<string, string> = {
   overview: '在這裡開啟或關閉這個功能，並查看目前的狀態。',
   settings: '頻道、身分組與各項數值設定。',
@@ -29,9 +31,10 @@ const descriptions: Record<string, string> = {
     <h1 class="text-3xl">{feature.name}</h1>
     <span class="text-sm text-label">{scopeLabels[feature.scope as keyof typeof scopeLabels]}</span>
     {!soon && (
-      <span class:list={['inline-flex items-center gap-2 rounded-full border px-3 py-0.5 text-sm', feature.enabled ? 'border-accent text-accent' : 'border-line text-muted']}>
-        <span class:list={['size-2 rounded-full', feature.enabled ? 'led' : 'border border-control']} aria-hidden="true" />
-        {feature.enabled ? '已啟用' : '未啟用'}
+      <span data-feature-badge={feature.id} data-enabled={String(feature.enabled)}
+        class="inline-flex items-center gap-2 rounded-full border border-line px-3 py-0.5 text-sm text-muted data-[enabled=true]:border-accent data-[enabled=true]:text-accent">
+        <span class="feature-dot size-2 rounded-full" aria-hidden="true" />
+        <span data-feature-badge-text>{feature.enabled ? '已啟用' : '未啟用'}</span>
       </span>
     )}
   </div>
@@ -53,7 +56,36 @@ const descriptions: Record<string, string> = {
           ))}
         </ul>
       </nav>
-      <ComingSoon title={`${tab.label}・即將推出`} description={`${descriptions[tab.id]}這個分頁還在準備中，目前請繼續使用斜線指令設定。`} />
+      {tab.id === 'overview' ? (
+        <div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <section aria-labelledby="toggle-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
+            <h2 id="toggle-heading" class="mb-4 text-xl">啟用狀態</h2>
+            <FeatureToggle client:only="svelte" guildId={context.guild.id} featureId={feature.id} featureName={feature.name} enabled={feature.enabled}>
+              <p slot="fallback" class="text-muted">載入中…</p>
+            </FeatureToggle>
+          </section>
+          {otherTabs.length > 0 && (
+            <section aria-labelledby="tabs-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
+              <h2 id="tabs-heading" class="mb-4 text-xl">其他設定</h2>
+              <ul class="space-y-2">
+                {otherTabs.map((item) => (
+                  <li>
+                    <a href={`${base}/${item.id}`} class="flex min-h-12 items-center gap-3 rounded-md border border-line px-3 hover:border-control hover:bg-subtle">
+                      <span class="min-w-0 flex-1">
+                        <span class="block">{item.label}</span>
+                        <span class="block text-xs text-muted">{descriptions[item.id]}</span>
+                      </span>
+                      <span class="rounded border border-line px-1.5 text-[11px] leading-5 text-label">即將推出</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      ) : (
+        <ComingSoon title={`${tab.label}・即將推出`} description={`${descriptions[tab.id]}這個分頁還在準備中，目前請繼續使用斜線指令設定。`} />
+      )}
     </>
   )}
 </DashboardLayout>

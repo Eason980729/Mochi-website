@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig, envField } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import svelte from '@astrojs/svelte';
 import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
 import { site } from './src/data/site.ts';
@@ -35,6 +36,8 @@ export default defineConfig({
     },
   },
   integrations: [
+    // Dashboard islands only (client:only); no page is rendered by Svelte on the server.
+    svelte(),
     publicationModuleImports(),
     publicationSitemap(),
     starlight({

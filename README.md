@@ -147,6 +147,8 @@ Hero 以漸進增強方式處理：無 JavaScript 或使用 Reduced Motion 時�
 - **登入**：Discord OAuth2（`identify guilds`），以 HMAC 簽章的 HttpOnly Cookie 保存登入狀態，不保存 Discord access token。
 - **資料**：頁面只透過 `src/lib/dashboard/botApi.ts` 取得資料。`BOT_API_MODE=mock` 使用假資料，`http` 會經 Cloudflare Access 呼叫 bot API（尚未實作）。
 - **功能清單**：`src/data/features.json`，bot 端之後也讀取同一份；側邊欄與功能分頁由它和各伺服器的綁定資料產生。
+- **通用設定選項**：`src/data/general.json`（語言、預設值、日誌事件），同樣給 bot 端驗證用。
+- **互動元件**：Svelte island（`src/components/dashboard/islands/`，`client:only`），只透過 `/api/guilds/...` 寫入；網站伺服器會先驗證輸入與伺服器權限，再轉給 bot。
 - **本機開發**：複製 `.dev.vars.example` 為 `.dev.vars`。未設定 Discord 應用程式時，`npm run dev` 的登入頁會提供僅限本機的測試帳號登入。
 
 ## Cloudflare Workers 部署
