@@ -31,8 +31,13 @@ export interface FeatureSetup {
   configured: boolean | null;
   /** Main line on the overview tab. */
   summary: string;
-  /** Extra lines (counts, hints). */
+  /** Extra lines (counts). */
   details: string[];
+  /**
+   * What to do next. `settings`: it can be done on the settings tab, so the overview links there
+   * and lists the command as the other way. Otherwise only the command text is shown.
+   */
+  hint?: { text: string; command: string; settings?: boolean };
 }
 
 type ChannelName = (id: string) => string;
@@ -40,17 +45,17 @@ type ChannelName = (id: string) => string;
 const describers: { [K in FeatureId]: (state: FeatureStates[K], channel: ChannelName) => FeatureSetup } = {
   welcome: ({ channelId }, channel) => channelId
     ? { configured: true, summary: `歡迎訊息會發到 ${channel(channelId)}。`, details: [] }
-    : { configured: false, summary: '尚未設定發送頻道，新成員加入時不會發送歡迎訊息。', details: ['可以用 /welcome channel 設定。'] },
+    : { configured: false, summary: '尚未設定發送頻道，新成員加入時不會發送歡迎訊息。', details: [], hint: { text: '可以用 /welcome channel 設定。', command: '/welcome channel', settings: true } },
 
   reaction: ({ panels, mappings }) => {
-    if (panels === 0) return { configured: false, summary: '還沒有反應身分組面板。', details: ['可以在頻道裡用 /reaction panel 建立。'] };
-    if (mappings === 0) return { configured: false, summary: `有 ${panels} 個面板，但還沒有綁定身分組。`, details: ['可以用 /reaction add 綁定 emoji 與身分組。'] };
+    if (panels === 0) return { configured: false, summary: '還沒有反應身分組面板。', details: [], hint: { text: '可以在頻道裡用 /reaction panel 建立。', command: '/reaction panel' } };
+    if (mappings === 0) return { configured: false, summary: `有 ${panels} 個面板，但還沒有綁定身分組。`, details: [], hint: { text: '可以用 /reaction add 綁定 emoji 與身分組。', command: '/reaction add' } };
     return { configured: true, summary: `有 ${panels} 個面板，共 ${mappings} 個身分組可以領取。`, details: [] };
   },
 
   delta: ({ channelId }, channel) => channelId
     ? { configured: true, summary: `每天 08:00 會把每日密碼發到 ${channel(channelId)}。`, details: [] }
-    : { configured: false, summary: '尚未設定發送頻道，不會發送每日密碼。', details: ['可以用 /delta channel 設定。'] },
+    : { configured: false, summary: '尚未設定發送頻道，不會發送每日密碼。', details: [], hint: { text: '可以用 /delta channel 設定。', command: '/delta channel', settings: true } },
 
   ai: ({ enabled, modelName, naturalChannels, blockedChannels }) => enabled
     ? {
@@ -58,25 +63,26 @@ const describers: { [K in FeatureId]: (state: FeatureStates[K], channel: Channel
       summary: `伺服器 AI 已開啟${modelName ? `，使用 ${modelName}` : ''}。`,
       details: [`自然對話頻道 ${naturalChannels} 個・隔離頻道 ${blockedChannels} 個`],
     }
-    : { configured: false, summary: '伺服器 AI 尚未開啟，成員還不能使用 AI 聊天。', details: ['可以用 /ai enable 開啟。'] },
+    : { configured: false, summary: '伺服器 AI 尚未開啟，成員還不能使用 AI 聊天。', details: [], hint: { text: '可以用 /ai enable 開啟。', command: '/ai enable', settings: true } },
 
   music: ({ panelChannelId }, channel) => ({
     configured: null,
     summary: panelChannelId ? `音樂面板在 ${channel(panelChannelId)}。` : '還沒有音樂面板，成員仍可以直接用 /music 指令。',
-    details: panelChannelId ? [] : ['可以在頻道裡用 /music panel 建立面板。'],
+    details: [],
+    hint: panelChannelId ? undefined : { text: '可以在頻道裡用 /music panel 建立面板。', command: '/music panel' },
   }),
 
   'ticket-v2': ({ panelChannelId, buttons }, channel) => {
-    if (!panelChannelId) return { configured: false, summary: '還沒有客服面板。', details: ['可以在頻道裡用 /ticket-v2 panel 建立。'] };
-    if (buttons === 0) return { configured: false, summary: `客服面板在 ${channel(panelChannelId)}，但還沒有按鈕，成員無法開單。`, details: ['可以用 /ticket-v2 button-add 新增按鈕。'] };
+    if (!panelChannelId) return { configured: false, summary: '還沒有客服面板。', details: [], hint: { text: '可以在頻道裡用 /ticket-v2 panel 建立。', command: '/ticket-v2 panel' } };
+    if (buttons === 0) return { configured: false, summary: `客服面板在 ${channel(panelChannelId)}，但還沒有按鈕，成員無法開單。`, details: [], hint: { text: '可以用 /ticket-v2 button-add 新增按鈕。', command: '/ticket-v2 button-add' } };
     return { configured: true, summary: `客服面板在 ${channel(panelChannelId)}，共 ${buttons} 個按鈕。`, details: [] };
   },
 
   valo: () => ({ configured: null, summary: '沒有需要設定的項目，成員各自用 /valo login 連結帳號。', details: [] }),
 
   manufacture: ({ channelId, autoUpdate }, channel) => {
-    if (!channelId) return { configured: false, summary: '尚未設定推薦頻道。', details: ['可以在頻道裡用 /manufacture setup 設定。'] };
-    if (!autoUpdate) return { configured: false, summary: `推薦頻道是 ${channel(channelId)}，但自動更新已停用。`, details: ['可以用 /manufacture setup 重新啟用。'] };
+    if (!channelId) return { configured: false, summary: '尚未設定推薦頻道。', details: [], hint: { text: '可以在頻道裡用 /manufacture setup 設定。', command: '/manufacture setup' } };
+    if (!autoUpdate) return { configured: false, summary: `推薦頻道是 ${channel(channelId)}，但自動更新已停用。`, details: [], hint: { text: '可以用 /manufacture setup 重新啟用。', command: '/manufacture setup', settings: true } };
     return { configured: true, summary: `生產推薦在 ${channel(channelId)}，每 30 分鐘自動更新。`, details: [] };
   },
 
@@ -84,26 +90,27 @@ const describers: { [K in FeatureId]: (state: FeatureStates[K], channel: Channel
     if (!channelId) {
       return {
         configured: false, summary: '尚未設定通知頻道，不會發送開台通知。',
-        details: [...(streamers > 0 ? [`已加入 ${streamers} 位主播。`] : []), '可以用 /live channel 設定。'],
+        details: streamers > 0 ? [`已加入 ${streamers} 位主播。`] : [],
+        hint: { text: '可以用 /live channel 設定。', command: '/live channel', settings: true },
       };
     }
-    if (streamers === 0) return { configured: false, summary: `通知頻道是 ${channel(channelId)}，但還沒有加入主播。`, details: ['可以用 /live add 新增。'] };
+    if (streamers === 0) return { configured: false, summary: `通知頻道是 ${channel(channelId)}，但還沒有加入主播。`, details: [], hint: { text: '可以用 /live add 新增。', command: '/live add' } };
     return { configured: true, summary: `${streamers} 位主播的開台通知會發到 ${channel(channelId)}。`, details: [] };
   },
 
   lottery: ({ pools, activeSessions }) => pools > 0
     ? { configured: true, summary: `有 ${pools} 個抽獎池。`, details: [`進行中的抽獎 ${activeSessions} 場`] }
-    : { configured: false, summary: '還沒有抽獎池。', details: ['可以用 /lottery pool create 建立。'] },
+    : { configured: false, summary: '還沒有抽獎池。', details: [], hint: { text: '可以用 /lottery pool create 建立。', command: '/lottery pool create' } },
 
   ticket: ({ panelChannelId, accessRoles }, channel) => panelChannelId
     ? { configured: true, summary: `客服中心面板在 ${channel(panelChannelId)}。`, details: [`可查看所有客服單的身分組 ${accessRoles} 個`] }
-    : { configured: false, summary: '還沒有客服中心面板。', details: ['可以在頻道裡用 /ticket panel 建立。'] },
+    : { configured: false, summary: '還沒有客服中心面板。', details: [], hint: { text: '可以在頻道裡用 /ticket panel 建立。', command: '/ticket panel' } },
 
   weapon: () => ({ configured: null, summary: '沒有需要設定的項目，成員可以直接用 /weapon 分享與查詢。', details: [] }),
 
   customer: ({ orderChannelId }, channel) => orderChannelId
     ? { configured: true, summary: `會讀取 ${channel(orderChannelId)} 的派單明細來統計。`, details: [] }
-    : { configured: false, summary: '尚未設定派單明細頻道，不會統計消費。', details: ['可以用 /customer channel 設定。'] },
+    : { configured: false, summary: '尚未設定派單明細頻道，不會統計消費。', details: [], hint: { text: '可以用 /customer channel 設定。', command: '/customer channel', settings: true } },
 };
 
 /** Overview text for one feature. `channel` turns an ID into a display name such as "#歡迎". */

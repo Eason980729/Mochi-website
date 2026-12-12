@@ -1,40 +1,426 @@
 {
   "$comment": "Dashboard feature manifest, shared with the bot (Python) for validating settings. Settings are filled in per feature in stage 3; bindings and setup state are never stored here.",
   "features": [
-    { "id": "welcome", "name": "歡迎訊息", "scope": "global", "tabs": ["overview", "settings", "layout"], "status": "available",
-      "description": "新成員加入時，在指定頻道發送歡迎訊息。" },
-    { "id": "reaction", "name": "反應身分組", "scope": "global", "tabs": ["overview", "data", "layout"], "status": "available",
-      "description": "成員在面板上加反應就能領取身分組，取消反應即移除。" },
-    { "id": "delta", "name": "delta", "scope": "global", "tabs": ["overview", "settings"], "status": "available",
-      "description": "每天 08:00 自動發送《三角洲行動》每日密碼。" },
-
-    { "id": "ai", "name": "AI 聊天", "scope": "optional", "tabs": ["overview", "settings"], "status": "available",
-      "description": "提及 Mochi 或使用 /ai chat 對話，也可以在指定頻道主動參與聊天。" },
-    { "id": "music", "name": "音樂", "scope": "optional", "tabs": ["overview"], "status": "available",
-      "description": "在語音頻道播放音樂，成員可以用 /music 指令或音樂面板操作。" },
-    { "id": "ticket-v2", "name": "客服單", "scope": "optional", "tabs": ["overview", "settings", "data", "layout"], "status": "available",
-      "description": "成員從客服面板的按鈕開立私人客服頻道，可以設定表單欄位與客服身分組。" },
-    { "id": "valo", "name": "Valorant", "scope": "optional", "tabs": ["overview"], "status": "available",
-      "description": "成員連結自己的 Riot 帳號後，可以查看每日商店與夜市。" },
-    { "id": "manufacture", "name": "manufacture", "scope": "optional", "tabs": ["overview", "settings"], "status": "available",
-      "description": "在指定頻道固定顯示特勤處生產推薦，每 30 分鐘自動更新。" },
-
-    { "id": "live", "name": "直播通知", "scope": "custom", "tabs": ["overview", "settings", "data", "layout"], "status": "available",
-      "description": "主播在 YouTube、Twitch 或 TikTok 開台時發送通知。" },
-    { "id": "lottery", "name": "抽獎", "scope": "custom", "tabs": ["overview", "data", "layout"], "status": "available",
-      "description": "建立抽獎池與獎項，發布公開抽獎讓成員按按鈕抽。" },
-    { "id": "ticket", "name": "客服單 v1", "scope": "custom", "tabs": ["overview", "settings", "data"], "status": "available",
-      "description": "成員從客服中心面板填寫表單後開立私人客服頻道。" },
-    { "id": "weapon", "name": "weapon", "scope": "custom", "tabs": ["overview", "data"], "status": "available",
-      "description": "分享與查詢《三角洲行動》改槍碼。" },
-    { "id": "customer", "name": "客戶消費統計", "scope": "custom", "tabs": ["overview", "settings", "data"], "status": "available",
-      "description": "讀取派單明細頻道的訊息，統計客戶累積消費與 VIP 等級。" },
-
-    { "id": "scope", "name": "功能綁定", "scope": "owner", "tabs": ["overview"], "status": "available",
-      "description": "管理擴充與專屬功能可以在哪些伺服器使用。" },
-    { "id": "system", "name": "系統", "scope": "owner", "tabs": ["overview"], "status": "available",
-      "description": "主機、程序與 Docker 監控，以及製造 API 憑證狀態。" },
-    { "id": "presence", "name": "狀態", "scope": "owner", "tabs": ["overview"], "status": "available",
-      "description": "機器人的線上狀態與輪播狀態文字。" }
+    {
+      "id": "welcome",
+      "name": "歡迎訊息",
+      "scope": "global",
+      "tabs": [
+        "overview",
+        "settings",
+        "layout"
+      ],
+      "description": "新成員加入時，在指定頻道發送歡迎訊息。",
+      "settings": [
+        {
+          "key": "channelId",
+          "label": "發送頻道",
+          "type": "channel",
+          "default": null,
+          "command": "/welcome channel",
+          "description": "新成員加入時，歡迎訊息會發到這個頻道。清空就不再發送（和 !welcome-stop 相同）。"
+        },
+        {
+          "key": "message",
+          "label": "歡迎訊息內容",
+          "type": "textarea",
+          "default": "",
+          "maxLength": 4000,
+          "command": "/welcome message",
+          "description": "可以使用 {user}（提及新成員）和 {server}（伺服器名稱）。留空時使用「歡迎 {user} 加入 {server}！」。"
+        }
+      ],
+      "fixed": [
+        "訊息以 embed 發送：標題是「歡迎來到 伺服器名稱」，縮圖是新成員的頭像。",
+        "embed 頁尾顯示加入時間（台北時間）。",
+        "embed 顏色固定為 #5865F2。",
+        "測試發送請用 !welcome-test（只限 Discord 管理員）。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "reaction",
+      "name": "反應身分組",
+      "scope": "global",
+      "tabs": [
+        "overview",
+        "data",
+        "layout"
+      ],
+      "status": "available",
+      "description": "成員在面板上加反應就能領取身分組，取消反應即移除。"
+    },
+    {
+      "id": "delta",
+      "name": "delta",
+      "scope": "global",
+      "tabs": [
+        "overview",
+        "settings"
+      ],
+      "description": "每天 08:00 自動發送《三角洲行動》每日密碼。",
+      "settings": [
+        {
+          "key": "channelId",
+          "label": "發送頻道",
+          "type": "channel",
+          "default": null,
+          "required": true,
+          "command": "/delta channel",
+          "description": "每日密碼會發到這個頻道。"
+        }
+      ],
+      "fixed": [
+        "每天 08:00（台北時間）自動發送。",
+        "設定頻道後無法清空，只能更換到其他頻道。",
+        "要立即發送一次請用 !send-pwd（只限 Discord 管理員）。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "ai",
+      "name": "AI 聊天",
+      "scope": "optional",
+      "tabs": [
+        "overview",
+        "settings"
+      ],
+      "description": "提及 Mochi 或使用 /ai chat 對話，也可以在指定頻道主動參與聊天。",
+      "settings": [
+        {
+          "key": "enabled",
+          "label": "伺服器 AI 開關",
+          "type": "boolean",
+          "default": false,
+          "command": "/ai enable、/ai disable",
+          "description": "開啟後，所有非隔離頻道都能 @Mochi 或使用 /ai chat。關閉時會撤銷執行中的 AI 工作。"
+        },
+        {
+          "key": "modelKey",
+          "label": "聊天模型",
+          "type": "select",
+          "optionsFrom": "bot",
+          "required": true,
+          "command": "/ai model set",
+          "description": "換模型時，思考模式會重設為該模型的預設值。"
+        },
+        {
+          "key": "thinkingMode",
+          "label": "思考模式／推理強度",
+          "type": "select",
+          "optionsFrom": "bot",
+          "dependsOn": "modelKey",
+          "required": true,
+          "command": "/ai thinking set",
+          "description": "可選的設定依模型而定。啟用思考或提高推理強度可能延長回應時間。"
+        },
+        {
+          "key": "guildTone",
+          "label": "伺服器語氣",
+          "type": "textarea",
+          "default": "",
+          "maxLength": 500,
+          "command": "/ai tone set、/ai tone clear",
+          "description": "用於自然對話，以及成員沒有設定個人語氣時。只描述說話方式，不要填入個人資料；留空使用預設語氣。"
+        },
+        {
+          "key": "blockedChannelIds",
+          "label": "隔離頻道",
+          "type": "channels",
+          "default": [],
+          "command": "/ai channel block-add、block-remove",
+          "description": "隔離頻道完全不能使用 AI 功能。"
+        },
+        {
+          "key": "naturalChannelIds",
+          "label": "自然對話頻道",
+          "type": "channels",
+          "default": [],
+          "command": "/ai channel natural-add、natural-remove",
+          "description": "Mochi 會在這些頻道主動參與對話。不能選隔離頻道；你和 Mochi 都必須能讀取頻道歷史。開啟後，該頻道的共同知識庫 Collect 與 Use 會強制開啟。",
+          "conflictsWith": "blockedChannelIds"
+        },
+        {
+          "key": "sharedMemory",
+          "label": "共同知識庫",
+          "type": "channelMatrix",
+          "default": {},
+          "columns": [
+            {
+              "key": "collect",
+              "label": "Collect"
+            },
+            {
+              "key": "use",
+              "label": "Use"
+            }
+          ],
+          "command": "/ai shared-memory collect-on/off、use-on/off",
+          "description": "Collect：這個頻道的新訊息會進入伺服器的共同知識庫。Use：這個頻道的 AI 可以搜尋共同知識庫。Collect 進來的內容，任何 Use 頻道都可能搜尋到。",
+          "forcedBy": "naturalChannelIds"
+        }
+      ],
+      "fixed": [
+        "個人記憶、個人語氣與 debug 設定是成員自己的資料，不在後台設定。",
+        "停止 Collect 不會刪除已經進入共同知識庫的內容。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "music",
+      "name": "音樂",
+      "scope": "optional",
+      "tabs": [
+        "overview"
+      ],
+      "status": "available",
+      "description": "在語音頻道播放音樂，成員可以用 /music 指令或音樂面板操作。"
+    },
+    {
+      "id": "ticket-v2",
+      "name": "客服單",
+      "scope": "optional",
+      "tabs": [
+        "overview",
+        "settings",
+        "data",
+        "layout"
+      ],
+      "description": "成員從客服面板的按鈕開立私人客服頻道，可以設定表單欄位與客服身分組。",
+      "settings": [
+        {
+          "key": "openMessage",
+          "label": "開單後的客服提醒",
+          "type": "textarea",
+          "default": "請稍後，客服人員會盡快協助您。",
+          "maxLength": 4000,
+          "command": "/ticket-v2 message",
+          "description": "客服單建立後，顯示在關閉按鈕上方的提醒。"
+        },
+        {
+          "key": "panelContent",
+          "label": "面板內文",
+          "type": "textarea",
+          "default": "",
+          "maxLength": 3500,
+          "command": "/ticket-v2 panel",
+          "description": "客服面板上顯示的內文。儲存後 Mochi 會更新現有的面板訊息。"
+        },
+        {
+          "key": "buttonOrder",
+          "label": "面板按鈕順序",
+          "type": "order",
+          "optionsFrom": "bot",
+          "description": "調整客服面板上按鈕的排列順序。新增或刪除按鈕請用 /ticket-v2 button-add、button-remove。"
+        }
+      ],
+      "fixed": [
+        "每位成員同時最多 3 張客服單。",
+        "客服單一律開成私人文字頻道，位置在面板所在的類別。",
+        "類別的頻道數達到 50 個時無法再開單。",
+        "面板最多 25 個按鈕，每個表單按鈕最多 5 個欄位。",
+        "關閉時會儲存 CSV 並刪除頻道；CSV 請用 /ticket-v2 csv 取得。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "valo",
+      "name": "Valorant",
+      "scope": "optional",
+      "tabs": [
+        "overview"
+      ],
+      "status": "available",
+      "description": "成員連結自己的 Riot 帳號後，可以查看每日商店與夜市。"
+    },
+    {
+      "id": "manufacture",
+      "name": "manufacture",
+      "scope": "optional",
+      "tabs": [
+        "overview",
+        "settings"
+      ],
+      "description": "在指定頻道固定顯示特勤處生產推薦，每 30 分鐘自動更新。",
+      "settings": [
+        {
+          "key": "channelId",
+          "label": "推薦頻道",
+          "type": "channel",
+          "default": null,
+          "readonly": true,
+          "command": "/manufacture setup",
+          "description": "要更換頻道，請在新頻道使用 /manufacture setup，Mochi 會在那裡建立固定訊息。"
+        },
+        {
+          "key": "autoUpdate",
+          "label": "自動更新",
+          "type": "boolean",
+          "default": false,
+          "command": "/manufacture setup、/manufacture disable",
+          "description": "關閉後停止自動更新，原有訊息會保留。需要先設定推薦頻道。"
+        }
+      ],
+      "fixed": [
+        "每小時 00 分與 30 分（台北時間）自動同步。",
+        "要立即同步請用 /manufacture refresh。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "live",
+      "name": "直播通知",
+      "scope": "custom",
+      "tabs": [
+        "overview",
+        "settings",
+        "data",
+        "layout"
+      ],
+      "description": "主播在 YouTube、Twitch 或 TikTok 開台時發送通知。",
+      "settings": [
+        {
+          "key": "channelId",
+          "label": "通知頻道",
+          "type": "channel",
+          "default": null,
+          "required": true,
+          "command": "/live channel",
+          "description": "所有主播的開台通知都發到這個頻道。"
+        }
+      ],
+      "fixed": [
+        "每 5 分鐘檢查一次主播是否開台。",
+        "通知不會 tag 任何身分組。",
+        "設定頻道後無法清空，只能更換到其他頻道。",
+        "主播清單請用 /live add、/live remove 管理。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "lottery",
+      "name": "抽獎",
+      "scope": "custom",
+      "tabs": [
+        "overview",
+        "data",
+        "layout"
+      ],
+      "status": "available",
+      "description": "建立抽獎池與獎項，發布公開抽獎讓成員按按鈕抽。"
+    },
+    {
+      "id": "ticket",
+      "name": "客服單 v1",
+      "scope": "custom",
+      "tabs": [
+        "overview",
+        "settings",
+        "data"
+      ],
+      "description": "成員從客服中心面板填寫表單後開立私人客服頻道。",
+      "settings": [
+        {
+          "key": "openMessage",
+          "label": "開單自動訊息",
+          "type": "textarea",
+          "default": "請稍後，客服人員會盡快協助您，請先描述您的需求。",
+          "maxLength": 4000,
+          "command": "/ticket message",
+          "description": "客服單建立後自動傳送的訊息。"
+        },
+        {
+          "key": "panelContent",
+          "label": "面板額外內容",
+          "type": "textarea",
+          "default": "",
+          "maxLength": 3500,
+          "command": "/ticket panel",
+          "description": "顯示在客服中心面板固定說明下方，可以留空。儲存後 Mochi 會更新現有的面板訊息。"
+        },
+        {
+          "key": "accessRoleIds",
+          "label": "可查看所有客服單的身分組",
+          "type": "roles",
+          "default": [],
+          "max": 25,
+          "command": "/ticket access",
+          "description": "持有這些身分組的成員可以查看所有客服單；變更會同步到開啟中的客服單。"
+        }
+      ],
+      "fixed": [
+        "開單表單的欄位固定：客服需求、付款方式、遊戲平台、指定打手、打單時間。",
+        "每位成員同時最多 3 張客服單。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "weapon",
+      "name": "weapon",
+      "scope": "custom",
+      "tabs": [
+        "overview",
+        "data"
+      ],
+      "status": "available",
+      "description": "分享與查詢《三角洲行動》改槍碼。"
+    },
+    {
+      "id": "customer",
+      "name": "客戶消費統計",
+      "scope": "custom",
+      "tabs": [
+        "overview",
+        "settings",
+        "data"
+      ],
+      "description": "讀取派單明細頻道的訊息，統計客戶累積消費與 VIP 等級。",
+      "settings": [
+        {
+          "key": "orderChannelId",
+          "label": "派單明細頻道",
+          "type": "channel",
+          "default": null,
+          "required": true,
+          "command": "/customer channel",
+          "description": "Mochi 只會讀取這個頻道的新訊息與編輯來統計消費；歷史訊息請用 /customer import-history 匯入。"
+        }
+      ],
+      "fixed": [
+        "VIP 門檻固定：VIP 1 為 5,000、VIP 2 為 15,000、VIP 3 為 30,000、VIP 4 為 50,000、VIP 5 為 100,000。",
+        "設定頻道後無法清空，只能更換到其他頻道。"
+      ],
+      "status": "available"
+    },
+    {
+      "id": "scope",
+      "name": "功能綁定",
+      "scope": "owner",
+      "tabs": [
+        "overview"
+      ],
+      "status": "available",
+      "description": "管理擴充與專屬功能可以在哪些伺服器使用。"
+    },
+    {
+      "id": "system",
+      "name": "系統",
+      "scope": "owner",
+      "tabs": [
+        "overview"
+      ],
+      "status": "available",
+      "description": "主機、程序與 Docker 監控，以及製造 API 憑證狀態。"
+    },
+    {
+      "id": "presence",
+      "name": "狀態",
+      "scope": "owner",
+      "tabs": [
+        "overview"
+      ],
+      "status": "available",
+      "description": "機器人的線上狀態與輪播狀態文字。"
+    }
   ]
 }

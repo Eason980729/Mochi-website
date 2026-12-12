@@ -1,10 +1,13 @@
 ---
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import ComingSoon from '../../../../components/dashboard/ComingSoon.astro';
-import { getBotApi } from '../../../../lib/dashboard/botApi';
+import ModuleSettings from '../../../../components/dashboard/islands/ModuleSettings.svelte';
+import { getBotApi, type Channel } from '../../../../lib/dashboard/botApi';
 import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
-import { featureTabs, scopeLabels } from '../../../../lib/dashboard/manifest';
-import { describeSetup } from '../../../../lib/dashboard/status';
+import { featureTabs, isTabReady, scopeLabels } from '../../../../lib/dashboard/manifest';
+import { TEXT_CHANNEL_TYPES, type ChannelOption } from '../../../../lib/dashboard/settings';
+import { describeSetup, type FeatureSetup } from '../../../../lib/dashboard/status';
+import { isAssignableRole } from '../../../../lib/dashboard/validate';
 
 export const prerender = false;
 
@@ -15,15 +18,43 @@ const visibleTabs = feature ? featureTabs(feature) : [];
 const tab = visibleTabs.find((item) => item.id === Astro.params.tab);
 if (!context || !feature || !tab) return Astro.rewrite(NOT_FOUND);
 
-const base = `/dashboard/${context.guild.id}/${feature.id}`;
+const api = getBotApi();
+const { user, guild } = context;
+const base = `/dashboard/${guild.id}/${feature.id}`;
 const soon = feature.status === 'coming_soon';
+const ready = !soon && isTabReady(feature, tab.id);
 const otherTabs = visibleTabs.filter((item) => item.id !== 'overview');
-// Setup text needs channel names, so only the overview tab asks the bot for the channel list.
-let setup = null;
-if (tab.id === 'overview' && !soon) {
-  const channels = await getBotApi().getChannels(context.user.id, context.guild.id);
+const hasSettings = isTabReady(feature, 'settings') && feature.tabs.includes('settings');
+
+/** Text channels in Discord's order: uncategorised first, then by category position. */
+function textChannelOptions(channels: Channel[]): ChannelOption[] {
+  const categories = new Map(channels.filter((channel) => channel.type === 4).map((channel) => [channel.id, channel]));
+  const rank = (channel: Channel) => (channel.parentId ? (categories.get(channel.parentId)?.position ?? 0) + 1 : 0);
+  return channels
+    .filter((channel) => TEXT_CHANNEL_TYPES.includes(channel.type))
+    .sort((a, b) => rank(a) - rank(b) || a.position - b.position)
+    .map((channel) => ({ id: channel.id, name: channel.name, category: channel.parentId ? categories.get(channel.parentId)?.name ?? null : null }));
+}
+
+let setup: FeatureSetup | null = null;
+let form = null;
+if (ready && tab.id === 'overview') {
+  const channels = await api.getChannels(user.id, guild.id);
   const names = new Map(channels.map((channel) => [channel.id, channel.name]));
   setup = describeSetup(feature.state, (id) => (names.has(id) ? `#${names.get(id)}` : '#已刪除的頻道'));
+}
+if (ready && tab.id === 'settings') {
+  const [values, options, channels, roles] = await Promise.all([
+    api.getModuleSettings(user.id, guild.id, feature.id),
+    api.getModuleOptions(user.id, guild.id, feature.id),
+    api.getChannels(user.id, guild.id),
+    api.getRoles(user.id, guild.id),
+  ]);
+  form = {
+    values, options,
+    channels: textChannelOptions(channels),
+    roles: roles.filter((role) => isAssignableRole(role, guild.id)).sort((a, b) => b.position - a.position).map(({ id, name, color }) => ({ id, name, color })),
+  };
 }
 const descriptions: Record<string, string> = {
   overview: '這個功能目前的設定狀態。',
@@ -39,10 +70,10 @@ const descriptions: Record<string, string> = {
     <h1 class="text-3xl">{feature.name}</h1>
     <span class="text-sm text-label">{scopeLabels[feature.scope as keyof typeof scopeLabels]}</span>
     {!soon && feature.configured != null && (
-      <span class:list={['inline-flex items-center gap-2 rounded-full border px-3 py-0.5 text-sm',
-        feature.configured ? 'border-accent text-accent' : 'border-line text-muted']}>
+      <span data-setup-badge={feature.id} data-configured={String(feature.configured)}
+        class="inline-flex items-center gap-2 rounded-full border border-line px-3 py-0.5 text-sm text-muted data-[configured=true]:border-accent data-[configured=true]:text-accent">
         <span class="feature-dot size-2 rounded-full" data-configured={String(feature.configured)} aria-hidden="true" />
-        {feature.configured ? '已設定' : '尚未設定'}
+        <span data-setup-text>{feature.configured ? '已設定' : '尚未設定'}</span>
       </span>
     )}
   </div>
@@ -80,6 +111,16 @@ const descriptions: Record<string, string> = {
                     {setup.details.map((line) => <li>{line}</li>)}
                   </ul>
                 )}
+                {setup.hint && (
+                  setup.hint.settings && hasSettings ? (
+                    <div class:list={['mt-3 flex flex-wrap items-center gap-x-4 gap-y-2', setup.configured != null && 'pl-4']}>
+                      <a href={`${base}/settings`} class="inline-flex min-h-11 items-center rounded-md bg-button px-4 text-sm font-semibold text-button-text hover:opacity-90">前往設定</a>
+                      <span class="text-sm text-muted">也可以使用指令 <code class="font-mono">{setup.hint.command}</code></span>
+                    </div>
+                  ) : (
+                    <p class:list={['mt-2 text-sm text-muted', setup.configured != null && 'pl-4']}>{setup.hint.text}</p>
+                  )
+                )}
               </div>
             )}
           </section>
@@ -94,12 +135,30 @@ const descriptions: Record<string, string> = {
                         <span class="block">{item.label}</span>
                         <span class="block text-xs text-muted">{descriptions[item.id]}</span>
                       </span>
-                      <span class="rounded border border-line px-1.5 text-[11px] leading-5 text-label">即將推出</span>
+                      {!isTabReady(feature, item.id) && <span class="rounded border border-line px-1.5 text-[11px] leading-5 text-label">即將推出</span>}
                     </a>
                   </li>
                 ))}
               </ul>
             </section>
+          )}
+        </div>
+      ) : form && feature.settings ? (
+        <div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] xl:items-start">
+          <div class="min-w-0">
+            <ModuleSettings client:only="svelte" guildId={guild.id} featureId={feature.id} settings={feature.settings}
+              initial={form.values} channels={form.channels} roles={form.roles} options={form.options}>
+              <p slot="fallback" class="text-muted">載入中…</p>
+            </ModuleSettings>
+          </div>
+          {feature.fixed && feature.fixed.length > 0 && (
+            <aside aria-labelledby="fixed-heading" class="rounded-lg border border-line bg-subtle p-5 xl:sticky xl:top-6">
+              <h2 id="fixed-heading" class="mb-1 text-lg font-semibold">固定的行為</h2>
+              <p class="mb-3 text-sm text-muted">這些是 Mochi 內建的規則，目前無法調整。</p>
+              <ul class="list-disc space-y-2 pl-5 text-sm leading-relaxed">
+                {feature.fixed.map((line) => <li>{line}</li>)}
+              </ul>
+            </aside>
           )}
         </div>
       ) : (

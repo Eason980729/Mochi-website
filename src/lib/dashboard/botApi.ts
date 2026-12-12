@@ -4,11 +4,12 @@
  * the bot. Every call carries the signed-in Discord user ID; the bot has the final say on access.
  */
 import { BOT_API_MODE, BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, MOCK_OWNER_IDS } from 'astro:env/server';
-import { features } from './manifest';
+import { features, getFeature } from './manifest';
 import { defaultSettings, type GuildSettings } from './general';
+import type { ModuleOptions, ModuleValues } from './settings';
 import type { FeatureId, FeatureStates, GuildFeature } from './status';
 
-export type { GuildFeature, GuildSettings };
+export type { GuildFeature, GuildSettings, ModuleOptions, ModuleValues };
 
 export interface Guild {
   id: string;
@@ -64,6 +65,12 @@ export interface BotApi {
   getGuildSettings(userId: string, guildId: string): Promise<GuildSettings>;
   /** PATCH /guilds/:guildId/settings: only the given keys change; returns the full settings. */
   updateGuildSettings(userId: string, guildId: string, patch: Partial<GuildSettings>): Promise<GuildSettings>;
+  /** GET /guilds/:guildId/modules/:id: a feature's settings, every manifest key present. */
+  getModuleSettings(userId: string, guildId: string, featureId: string): Promise<ModuleValues>;
+  /** PATCH /guilds/:guildId/modules/:id: only the given keys change; returns all settings. */
+  updateModuleSettings(userId: string, guildId: string, featureId: string, patch: ModuleValues): Promise<ModuleValues>;
+  /** GET /guilds/:guildId/modules/:id/options: lists for settings with optionsFrom 'bot'. */
+  getModuleOptions(userId: string, guildId: string, featureId: string): Promise<ModuleOptions>;
   /** GET /guilds/:guildId/channels */
   getChannels(userId: string, guildId: string): Promise<Channel[]>;
   /** GET /guilds/:guildId/roles */
@@ -83,8 +90,12 @@ export class BotApiError extends Error {
 
 interface MockGuild extends Guild {
   bound: string[];
-  /** Setup facts; features left out report their empty state. */
-  states: Partial<FeatureStates>;
+  /** Setup facts that are not settings (panels, counts); features left out report their empty state. */
+  facts: Partial<FeatureStates>;
+  /** Stored settings per feature; missing keys fall back to the manifest default. */
+  modules: Partial<Record<FeatureId, ModuleValues>>;
+  /** ticket-v2 panel buttons in panel order (the bot's ticket_v2_buttons.position). */
+  ticketButtons: { id: number; name: string }[];
   settings: GuildSettings;
   changes: SettingsChange[];
 }
@@ -95,16 +106,27 @@ const mockGuilds: MockGuild[] = [
   {
     id: '100000000000000001', name: 'Mochi 測試伺服器', icon: null,
     bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket'],
-    states: {
-      welcome: { channelId: '300000000000000003' },
+    facts: {
       reaction: { panels: 2, mappings: 5 },
-      ai: { enabled: true, modelName: 'Mochi 標準', naturalChannels: 1, blockedChannels: 2 },
       music: { panelChannelId: '300000000000000008' },
       'ticket-v2': { panelChannelId: '300000000000000002', buttons: 0 },
-      manufacture: { channelId: '300000000000000009', autoUpdate: false },
-      live: { channelId: '300000000000000002', streamers: 3 },
-      ticket: { panelChannelId: '300000000000000002', accessRoles: 1 },
+      live: { channelId: null, streamers: 3 },
+      ticket: { panelChannelId: '300000000000000002', accessRoles: 0 },
     },
+    modules: {
+      welcome: { channelId: '300000000000000003', message: '歡迎 {user} 加入 {server}！記得先到 #公告 看看規則。' },
+      ai: {
+        enabled: true, modelKey: 'mochi-standard', thinkingMode: 'medium', guildTone: '',
+        blockedChannelIds: ['300000000000000005', '300000000000000006'],
+        naturalChannelIds: ['300000000000000009'],
+        sharedMemory: { '300000000000000008': { collect: false, use: true }, '300000000000000009': { collect: false, use: false } },
+      },
+      'ticket-v2': { panelContent: '有任何問題，請點下方按鈕開單。' },
+      manufacture: { channelId: '300000000000000009', autoUpdate: false },
+      live: { channelId: '300000000000000002' },
+      ticket: { accessRoleIds: ['200000000000000001'] },
+    },
+    ticketButtons: [{ id: 1, name: '購買諮詢' }, { id: 2, name: '售後服務' }, { id: 3, name: '合作洽談' }],
     settings: { adminRoleIds: ['200000000000000002'] },
     changes: [
       { at: minutesAgo(12), userName: 'eason', featureId: 'welcome', summary: '更新了歡迎訊息的發送頻道' },
@@ -117,14 +139,18 @@ const mockGuilds: MockGuild[] = [
   {
     id: '100000000000000002', name: '週末打遊戲', icon: null,
     bound: ['music', 'valo'],
-    states: { delta: { channelId: '300000000000000008' } },
+    facts: {},
+    modules: { delta: { channelId: '300000000000000008' } },
+    ticketButtons: [],
     settings: { ...defaultSettings },
     changes: [],
   },
   {
     id: '100000000000000003', name: '讀書會', icon: null,
     bound: [],
-    states: {},
+    facts: {},
+    modules: {},
+    ticketButtons: [],
     settings: { ...defaultSettings },
     changes: [],
   },
@@ -152,6 +178,13 @@ const mockRoles = (guildId: string): Role[] => [
   { id: '200000000000000004', name: '成員', color: 0, position: 2, managed: false },
   { id: '200000000000000005', name: '遊戲夥伴', color: 0x8B5CC4, position: 3, managed: false },
   { id: '200000000000000006', name: 'Mochi', color: 0x6FCF9B, position: 7, managed: true },
+];
+
+/** Stand-in for the bot's chat model list (data/ai_models.json): each model has its own reasoning choices. */
+const mockModels = [
+  { key: 'mochi-fast', name: 'Mochi 快速', speed: '快', reasoning: { default: 'off', options: [{ value: 'off', label: '關閉思考' }, { value: 'on', label: '開啟思考' }] } },
+  { key: 'mochi-standard', name: 'Mochi 標準', speed: '中等', reasoning: { default: 'medium', options: [{ value: 'low', label: '推理強度：低' }, { value: 'medium', label: '推理強度：中' }, { value: 'high', label: '推理強度：高' }] } },
+  { key: 'mochi-deep', name: 'Mochi 深度', speed: '慢', reasoning: { default: 'on', options: [{ value: 'on', label: '一律思考' }] } },
 ];
 
 /** What the bot reports for a feature nobody has set up yet. */
@@ -190,7 +223,7 @@ export class MockBotApi implements BotApi {
       .filter((feature) => feature.scope === 'global' || (feature.scope !== 'owner' && guild.bound.includes(feature.id)))
       .map((feature) => {
         const id = feature.id as FeatureId;
-        return { id, state: structuredClone(guild.states[id] ?? emptyStates[id]) } as GuildFeature;
+        return { id, state: this.stateOf(guild, id) } as GuildFeature;
       });
   }
 
@@ -211,6 +244,41 @@ export class MockBotApi implements BotApi {
     return structuredClone(guild.settings);
   }
 
+  async getModuleSettings(_userId: string, guildId: string, featureId: string) {
+    return this.moduleValues(this.guild(guildId), featureId as FeatureId);
+  }
+
+  async updateModuleSettings(userId: string, guildId: string, featureId: string, patch: ModuleValues) {
+    const guild = this.guild(guildId);
+    const id = featureId as FeatureId;
+    const feature = getFeature(id);
+    if (!feature?.settings) throw new BotApiError('Feature has no settings', 404);
+    const before = this.moduleValues(guild, id);
+    const { buttonOrder, ...rest } = structuredClone(patch);
+    if (id === 'ticket-v2' && Array.isArray(buttonOrder)) {
+      guild.ticketButtons = (buttonOrder as string[]).map((value) => guild.ticketButtons.find((button) => String(button.id) === value)!);
+    }
+    guild.modules[id] = { ...guild.modules[id], ...rest };
+    const after = this.moduleValues(guild, id);
+    const changed = feature.settings.filter((setting) => JSON.stringify(before[setting.key]) !== JSON.stringify(after[setting.key]));
+    if (changed.length) this.log(guild, userId, id, `更新了${feature.name}的${changed.map((setting) => setting.label).join('、')}`);
+    return after;
+  }
+
+  async getModuleOptions(_userId: string, guildId: string, featureId: string): Promise<ModuleOptions> {
+    const guild = this.guild(guildId);
+    if (featureId === 'ai') {
+      return {
+        modelKey: { default: mockModels[1].key, options: mockModels.map((model) => ({ value: model.key, label: model.name, description: `速度：${model.speed}` })) },
+        thinkingMode: { options: [], byParent: Object.fromEntries(mockModels.map((model) => [model.key, model.reasoning])) },
+      };
+    }
+    if (featureId === 'ticket-v2') {
+      return { buttonOrder: { options: guild.ticketButtons.map((button) => ({ value: String(button.id), label: button.name })) } };
+    }
+    return {};
+  }
+
   async getChannels(_userId: string, guildId: string) {
     this.guild(guildId);
     return mockChannels;
@@ -219,6 +287,43 @@ export class MockBotApi implements BotApi {
   async getRoles(_userId: string, guildId: string) {
     this.guild(guildId);
     return mockRoles(guildId);
+  }
+
+  /** Stored values over manifest defaults; AI model defaults come from the model list. */
+  private moduleValues(guild: MockGuild, id: FeatureId): ModuleValues {
+    const feature = getFeature(id);
+    if (!feature?.settings) throw new BotApiError('Feature has no settings', 404);
+    const stored = guild.modules[id] ?? {};
+    const values: ModuleValues = {};
+    for (const setting of feature.settings) values[setting.key] = structuredClone(stored[setting.key] ?? setting.default ?? null);
+    if (id === 'ai') {
+      const model = mockModels.find((item) => item.key === values.modelKey) ?? mockModels[1];
+      values.modelKey = model.key;
+      values.thinkingMode ??= model.reasoning.default;
+    }
+    if (id === 'ticket-v2') values.buttonOrder = guild.ticketButtons.map((button) => String(button.id));
+    return values;
+  }
+
+  /** What GET /features reports: facts, with the parts that are settings read from the settings. */
+  private stateOf(guild: MockGuild, id: FeatureId): FeatureStates[FeatureId] {
+    const base = { ...emptyStates[id], ...guild.facts[id] } as Record<string, unknown>;
+    if (!getFeature(id)?.settings) return base as FeatureStates[FeatureId];
+    const values = this.moduleValues(guild, id);
+    switch (id) {
+      case 'welcome': case 'delta': case 'live': return { ...base, channelId: values.channelId } as FeatureStates[FeatureId];
+      case 'customer': return { orderChannelId: values.orderChannelId as string | null };
+      case 'manufacture': return { channelId: values.channelId as string | null, autoUpdate: Boolean(values.autoUpdate) };
+      case 'ticket': return { ...base, accessRoles: (values.accessRoleIds as string[]).length } as FeatureStates[FeatureId];
+      case 'ticket-v2': return { ...base, buttons: guild.ticketButtons.length } as FeatureStates[FeatureId];
+      case 'ai': return {
+        enabled: Boolean(values.enabled),
+        modelName: mockModels.find((model) => model.key === values.modelKey)?.name ?? null,
+        naturalChannels: (values.naturalChannelIds as string[]).length,
+        blockedChannels: (values.blockedChannelIds as string[]).length,
+      };
+      default: return base as FeatureStates[FeatureId];
+    }
   }
 
   private log(guild: MockGuild, userId: string, featureId: string | null, summary: string) {
@@ -269,6 +374,20 @@ export class HttpBotApi implements BotApi {
     return this.request<GuildSettings>(userId, `/guilds/${guildId}/settings`, {
       method: 'PATCH', body: JSON.stringify(patch),
     });
+  }
+
+  getModuleSettings(userId: string, guildId: string, featureId: string) {
+    return this.request<ModuleValues>(userId, `/guilds/${guildId}/modules/${featureId}`);
+  }
+
+  updateModuleSettings(userId: string, guildId: string, featureId: string, patch: ModuleValues) {
+    return this.request<ModuleValues>(userId, `/guilds/${guildId}/modules/${featureId}`, {
+      method: 'PATCH', body: JSON.stringify(patch),
+    });
+  }
+
+  getModuleOptions(userId: string, guildId: string, featureId: string) {
+    return this.request<ModuleOptions>(userId, `/guilds/${guildId}/modules/${featureId}/options`);
   }
 
   getChannels(userId: string, guildId: string) {

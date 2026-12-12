@@ -6,18 +6,39 @@ export type SettingType =
   | 'boolean' | 'number' | 'text' | 'textarea'
   | 'select' | 'channel' | 'channels' | 'role' | 'roles' | 'color'
   /** A table of channels, each with one checkbox per column (e.g. AI shared memory Collect / Use). */
-  | 'channelMatrix';
+  | 'channelMatrix'
+  /** Reorder a list the bot provides (e.g. ticket-v2 panel buttons). Value: option values in order. */
+  | 'order';
+
+export interface SettingOption { value: string; label: string; description?: string }
 
 export interface Setting {
   key: string;
   label: string;
   type: SettingType;
   default?: unknown;
-  options?: { value: string; label: string }[];
+  /** type = select with a fixed list. */
+  options?: SettingOption[];
+  /** select / order: the list comes from the bot (GET /guilds/:guildId/modules/:id/options). */
+  optionsFrom?: 'bot';
+  /** select: the bot's list depends on another setting's value (e.g. thinking mode per model). */
+  dependsOn?: string;
   min?: number;
   max?: number;
+  /** text / textarea: limit set by the website (see the spec for where each comes from). */
+  maxLength?: number;
+  /** channel / select: a value is needed; the bot has no way to clear it. */
+  required?: boolean;
+  /** Shown but changed only with a command (e.g. /manufacture setup posts a message). */
+  readonly?: boolean;
   /** type = channelMatrix: the checkbox columns. */
   columns?: { key: string; label: string }[];
+  /** type = channelMatrix: rows for channels listed in this channels setting are forced fully on. */
+  forcedBy?: string;
+  /** type = channels: channels chosen in this other setting cannot be picked here. */
+  conflictsWith?: string;
+  /** Slash command(s) that change the same value, shown as a hint. */
+  command?: string;
   description?: string;
 }
 
@@ -30,6 +51,8 @@ export interface Feature {
   scope: Scope;
   tabs: Tab[];
   settings?: Setting[];
+  /** Behaviour the bot hard-codes, listed read-only on the settings tab. */
+  fixed?: string[];
   status: 'available' | 'coming_soon';
 }
 
@@ -52,3 +75,9 @@ export const scopeLabels: Record<Exclude<Scope, 'owner'>, string> = {
 
 export const getFeature = (id: string) => features.find((feature) => feature.id === id);
 export const featureTabs = (feature: Feature) => tabs.filter((tab) => feature.tabs.includes(tab.id));
+
+/** Stage the dashboard has reached: tabs from later stages show "即將推出". */
+export const CURRENT_STAGE = 3;
+export const isTabReady = (feature: Feature, tab: Tab) =>
+  (tabs.find((item) => item.id === tab)?.stage ?? Infinity) <= CURRENT_STAGE
+  && (tab !== 'settings' || Boolean(feature.settings?.length));

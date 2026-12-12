@@ -117,10 +117,10 @@ const groups: { label?: string; items: NavItem[] }[] = context ? [
                           {item.icon
                             ? <Icon name={item.icon} size={18} />
                             : <span class:list={['ml-1 mr-1 size-2 shrink-0 rounded-full', item.configured != null && !item.soon && 'feature-dot']}
-                                data-configured={item.configured == null || item.soon ? undefined : String(item.configured)} aria-hidden="true" />}
+                                data-setup-dot={item.key.slice(8)} data-configured={item.configured == null || item.soon ? undefined : String(item.configured)} aria-hidden="true" />}
                           <span class="min-w-0 flex-1 truncate">{item.label}</span>
                           {item.soon && <span class="rounded border border-line px-1.5 text-[11px] leading-5 text-label">即將推出</span>}
-                          {item.configured != null && !item.soon && <span class="sr-only">{item.configured ? '（已設定）' : '（尚未設定）'}</span>}
+                          {item.configured != null && !item.soon && <span class="sr-only" data-setup-state={item.key.slice(8)}>{item.configured ? '（已設定）' : '（尚未設定）'}</span>}
                         </a>
                       </li>
                     );
@@ -155,6 +155,16 @@ const groups: { label?: string; items: NavItem[] }[] = context ? [
         document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && sidebar.hasAttribute('data-open')) { set(false); toggle.focus(); } });
         matchMedia('(min-width: 64rem)').addEventListener('change', (event) => { if (event.matches) set(false); });
       }
+      // A saved settings tab can change whether the feature counts as set up: refresh the dot and badge.
+      document.addEventListener('mochi:feature-setup', (event) => {
+        const { id, configured } = (event as CustomEvent<{ id: string; configured: boolean | null }>).detail;
+        if (configured === null) return;
+        const state = String(configured);
+        document.querySelectorAll<HTMLElement>(`[data-setup-dot="${id}"], [data-setup-badge="${id}"], [data-setup-badge="${id}"] .feature-dot`)
+          .forEach((element) => { element.dataset.configured = state; });
+        document.querySelectorAll(`[data-setup-state="${id}"]`).forEach((element) => { element.textContent = configured ? '（已設定）' : '（尚未設定）'; });
+        document.querySelectorAll(`[data-setup-badge="${id}"] [data-setup-text]`).forEach((element) => { element.textContent = configured ? '已設定' : '尚未設定'; });
+      });
     </script>
   </body>
 </html>
