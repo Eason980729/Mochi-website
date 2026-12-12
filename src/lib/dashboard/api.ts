@@ -1,7 +1,7 @@
 /** Helpers for the dashboard's JSON API routes (/api/guilds/...), called by the islands. */
 import type { APIContext } from 'astro';
 import { getBotApi } from './botApi';
-import { BOT_UNAVAILABLE, BotApiError, isBotUnavailable } from './botApiError';
+import { BOT_UNAVAILABLE, BotApiError, DISCORD_UNAVAILABLE, isBotUnavailable } from './botApiError';
 import { waitText } from './owner';
 
 export const json = (data: unknown, status = 200) =>
@@ -44,12 +44,15 @@ export async function requireGuild(context: APIContext): Promise<{ userId: strin
 export function botError(error: unknown) {
   if (isBotUnavailable(error)) return fail(503, BOT_UNAVAILABLE);
   if (error instanceof BotApiError) {
+    if (error.status === 503 && error.reason === DISCORD_UNAVAILABLE) return fail(503, DISCORD_UNAVAILABLE);
     if (error.status === 409 || error.status === 429) {
       const retryAfter = error.retryAfter ?? null;
       const reason = error.reason ?? (error.status === 429 ? 'Discord 暫時限制了這個操作。' : '目前無法執行這個操作。');
       const wait = retryAfter === null ? (error.status === 429 ? '請稍後再試。' : '') : `請在 ${waitText(retryAfter)}後再試。`;
       return json({ error: `${reason}${wait ? ` ${wait}` : ''}`, retryAfter, savedScope: error.savedScope }, error.status);
     }
+    // /scope wrote the setting, then the global sync failed (not 429).
+    if (error.savedScope) return json({ error: error.reason ?? '設定已寫入，但同步失敗。', savedScope: error.savedScope }, 502);
     // The bot refused with its command's own explanation (e.g. "這個場次已經不是進行中。").
     if (error.reason && error.status && error.status < 500) return fail(error.status === 403 ? 403 : error.status === 404 ? 404 : 400, error.reason);
     if (error.status === 403) return fail(403, '你沒有權限變更這項設定。');

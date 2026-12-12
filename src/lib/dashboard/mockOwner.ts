@@ -55,20 +55,27 @@ const target = (host: ScopeHost, identifier: string): ScopeTarget => {
  * syncs in 10 minutes so the dashboard's rate-limit message can be tried.
  */
 const SYNC_LIMIT = 4;
+/** /music's sync always fails globally in the mock (no HTTP response), so the 502 path can be tried. */
+const GLOBAL_FAILURE_TARGET = 'music';
 const SYNC_WINDOW_MS = 10 * 60_000;
 const syncs: number[] = [];
-function sync(previous: string[], next: string[]): ScopeSync {
+function sync(identifier: string, previous: string[], next: string[]): ScopeSync {
   const now = Date.now();
+  // The bot syncs each affected guild after the global sync; when the global sync fails it tries none.
+  const affected = [...new Set([...previous, ...next])];
   while (syncs.length && now - syncs[0] > SYNC_WINDOW_MS) syncs.shift();
   if (syncs.length >= SYNC_LIMIT) {
     const retryAfter = Math.ceil((SYNC_WINDOW_MS - (now - syncs[0])) / 1000);
-    return { rootCommands: null, error: 'Discord 限制了斜線指令的同步次數（429 Too Many Requests）。', rateLimited: true, retryAfter, failedGuilds: [] };
+    return { rootCommands: null, error: 'Discord 限制了斜線指令的同步次數（429 Too Many Requests）。', rateLimited: true, retryAfter, failedGuilds: [], skippedGuilds: affected };
   }
   syncs.push(now);
+  if (identifier === GLOBAL_FAILURE_TARGET) {
+    return { rootCommands: null, error: 'Cannot connect to host discord.com:443', rateLimited: false, retryAfter: null, failedGuilds: [], skippedGuilds: affected };
+  }
   // Guild 讀書會 has lost the applications.commands scope in the mock, so its guild sync fails.
-  const failedGuilds = [...new Set([...previous, ...next])].filter((id) => id === '100000000000000003')
+  const failedGuilds = affected.filter((id) => id === '100000000000000003')
     .map((guildId) => ({ guildId, error: '403 Forbidden (error code: 50001): Missing Access', rateLimited: false, retryAfter: null }));
-  return { rootCommands: 17, error: null, rateLimited: false, retryAfter: null, failedGuilds };
+  return { rootCommands: 17, error: null, rateLimited: false, retryAfter: null, failedGuilds, skippedGuilds: [] };
 }
 
 // ---- /system ----
@@ -207,10 +214,14 @@ export function mockOwner(host: ScopeHost, method: string, path: string, body: R
       // Written first, then synced, as the command does: a failed sync leaves the setting saved.
       scopeState(host).set(item.identifier, updated);
       host.setBound(item.identifier, updated);
-      const result: ScopeResult = { target: target(host, item.identifier), unchanged: false, sync: sync(item.guildIds, updated) };
+      const result: ScopeResult = { target: target(host, item.identifier), unchanged: false, sync: sync(item.identifier, item.guildIds, updated) };
       if (result.sync?.rateLimited) {
         const message = '設定已寫入，但 Discord 限制了斜線指令的同步次數。';
         throw new BotApiError(message, 429, message, result.sync.retryAfter ?? undefined, result);
+      }
+      if (result.sync?.error) {
+        const message = `設定已寫入，但全域同步失敗：\`${result.sync.error}\`。請重啟 bot 或稍後再試。`;
+        throw new BotApiError(message, 502, message, undefined, result);
       }
       return result;
     }

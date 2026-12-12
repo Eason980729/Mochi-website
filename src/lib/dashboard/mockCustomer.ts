@@ -33,6 +33,8 @@ interface Row { id: number; name: string; aliases: string[]; discordUserId: stri
 interface Store {
   orderChannelId: string | null;
   members: Member[];
+  /** Members who left the guild but are still in the cached member list (get_member finds no one). */
+  departed: Set<string>;
   customers: Row[];
   orders: Order[];
   adjustments: Adjustment[];
@@ -41,7 +43,7 @@ interface Store {
 let nextId = 5000;
 
 function seed(guildId: string): Store {
-  const empty: Store = { orderChannelId: null, members: [], customers: [], orders: [], adjustments: [], job: null };
+  const empty: Store = { orderChannelId: null, members: [], departed: new Set(), customers: [], orders: [], adjustments: [], job: null };
   if (guildId !== GUILD) return empty;
   const named: Member[] = [
     { id: '610000000000000001', name: '小明', username: 'xiaoming' }, { id: '610000000000000002', name: '阿凱', username: 'akai' },
@@ -93,7 +95,9 @@ function seed(guildId: string): Store {
   const first = customers[0];
   const before = orders.filter((order) => order.customerId === first.id).reduce((sum, order) => sum + (order.amount ?? 0), 0);
   adjustments.push({ id: nextId++, customerId: first.id, operation: 'add', operationAmount: 1500, delta: 1500, balanceBefore: before, balanceAfter: before + 1500, actorName: '測試管理員', reason: '補登現金交易', createdAt: ago(60 * 30) });
-  return { orderChannelId: ORDER_CHANNEL, members, customers, orders, adjustments, job: null };
+  // Hana (the high-confidence match for "hana_tw") has just left: 全部確認 must not link her.
+  const departed = new Set(['610000000000000003']);
+  return { orderChannelId: ORDER_CHANNEL, members, departed, customers, orders, adjustments, job: null };
 }
 
 const stores = new Map<string, Store>();
@@ -296,13 +300,18 @@ export function mockCustomer(guildId: string, actorName: string, route: string, 
     case 'POST /customer/links/confirm-all': { // 「全部確認高可信配對」
       let confirmed = 0;
       let conflicts = 0;
+      let departed = 0;
       for (const item of reviewItems(data)) {
         if (!item.suggestedUserId) continue;
+        // guild.get_member re-checks the suggestion first; members who left stay in the list.
+        if (data.departed.has(item.suggestedUserId)) { departed += 1; continue; }
         try { link(data, findCustomer(data, String(item.customer.id)), item.suggestedUserId); confirmed += 1; } catch { conflicts += 1; }
       }
       // Items that could not be confirmed stay for manual review, as in the command.
       const items = reviewItems(data);
-      return { confirmed, conflicts, items } satisfies ConfirmAllResult;
+      // The next refresh no longer offers members who left.
+      data.members = data.members.filter((member) => !data.departed.has(member.id));
+      return { confirmed, conflicts, departed, items } satisfies ConfirmAllResult;
     }
     case 'POST /customer/links/:/link': { // 確認 or the member menu
       const row = findCustomer(data, parts[2]);

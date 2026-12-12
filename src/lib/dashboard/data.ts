@@ -316,6 +316,8 @@ export interface LinkItem {
 export interface ConfirmAllResult {
   confirmed: number;
   conflicts: number;
+  /** Suggested members who had left the guild, so were not linked (they stay in items). */
+  departed: number;
   items: LinkItem[];
 }
 export type ReviewStatus = 'PARTIAL' | 'AMBIGUOUS' | 'INVALID';

@@ -7,7 +7,7 @@ import {
   normalizeName, ticketV2ChannelName, TICKET_PAGE_SIZE, TICKET_V2_MAX_BUTTONS, TICKET_V2_MAX_FIELDS,
   type Page, type RenameResult, type TicketV2, type TicketV2Button, type TicketV2Buttons, type TicketV2Mode, type TicketV2RoleResult, type TicketV2Style,
 } from './data';
-import { mockCsv, mockRename, mockRenamedAt } from './mockDiscord';
+import { mockCsv, mockDiscordOutage, mockRename, mockRenamedAt } from './mockDiscord';
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const refuse = (reason: string, status = 400) => new BotApiError(reason, status, reason);
@@ -48,6 +48,8 @@ function seed(guildId: string): Store {
   });
   // #1 was renamed twice in the last few minutes, so a third rename hits Discord's limit.
   mockRenamedAt(tickets[0].channelId, [4, 2]);
+  // #2's first rename finds Discord unreachable (503); a retry works.
+  mockDiscordOutage(tickets[1].channelId);
   return { panelPosted: true, buttons, tickets };
 }
 

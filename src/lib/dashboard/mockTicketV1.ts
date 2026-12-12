@@ -4,10 +4,12 @@
  */
 import { BotApiError } from './botApiError';
 import { normalizeName, ticketV1ChannelName, TICKET_PAGE_SIZE, type Page, type RenameResult, type TicketV1 } from './data';
-import { mockCsv, mockRename, mockRenamedAt } from './mockDiscord';
+import { mockCsv, mockDiscordOutage, mockRename, mockRenamedAt } from './mockDiscord';
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const refuse = (reason: string, status = 400) => new BotApiError(reason, status, reason);
+/** Tickets someone closes in Discord just before the dashboard's close arrives (channel IDs). */
+const closingElsewhere = new Set<string>();
 
 const owners = [
   { id: '600000000000000001', name: 'hana' }, { id: '600000000000000002', name: 'kuro' },
@@ -33,6 +35,10 @@ function seed(guildId: string): TicketV1[] {
   // #2 was renamed twice in the last few minutes, so a third rename hits Discord's limit.
   mockRenamedAt(tickets[1].channelId, [3, 1]);
   tickets[1].channelName = ticketV1ChannelName(2, '鑽石代打');
+  // #3: the first rename finds Discord unreachable (503), and another admin closes it in Discord
+  // just before the dashboard's close arrives (409).
+  mockDiscordOutage(tickets[2].channelId);
+  closingElsewhere.add(tickets[2].channelId);
   return tickets;
 }
 
@@ -82,8 +88,11 @@ export function mockTicketV1(guildId: string, actorName: string, route: string, 
     }
     case 'POST /ticket/tickets/:/close': { // /ticket close → 確認關閉: CSV backup, mark closed, delete channel
       const ticket = find(guildId, parts[2]);
-      if (ticket.status !== 'open') throw refuse('這張客服單不是開啟狀態。', 409);
-      if (!ticket.channelName) throw refuse('客服單頻道不存在，無法產生完整 CSV。', 409);
+      if (closingElsewhere.delete(ticket.channelId)) {
+        Object.assign(ticket, { status: 'closed', closedAt: new Date().toISOString(), closedByName: '另一位管理員', channelName: null, hasCsv: true });
+      }
+      if (ticket.status !== 'open') throw refuse('這張客服單已經被關閉。', 409);
+      if (!ticket.channelName) throw refuse('客服單頻道不存在，無法產生完整 CSV。', 404);
       Object.assign(ticket, { status: 'closed', closedAt: new Date().toISOString(), closedByName: actorName, channelName: null, hasCsv: true });
       return ticket;
     }

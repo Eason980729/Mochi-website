@@ -51,6 +51,13 @@
     closeBusy = true; closeError = null;
     const response = await sendJson<TicketV1>('POST', `${api}/${ticket.number}/close`);
     closeBusy = false;
+    if (!response.ok && response.status === 409) {
+      // Someone closed it first (in Discord or another tab): show the bot's message and refresh.
+      closing = null;
+      await load();
+      message = { kind: 'error', text: response.message };
+      return;
+    }
     if (!response.ok) { closeError = response.message; return; }
     replace(response.data);
     closing = null;

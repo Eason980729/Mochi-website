@@ -52,7 +52,7 @@
     confirmAll = false;
     items = response.data.items;
     // The bot's own wording for the batch result.
-    message = { kind: 'success', text: `已確認 ${response.data.confirmed} 位唯一完全相符的成員。${response.data.conflicts ? `${response.data.conflicts} 位因帳號衝突保留人工處理。` : ''}` };
+    message = { kind: 'success', text: `已確認 ${response.data.confirmed} 位唯一完全相符的成員。${response.data.conflicts ? `${response.data.conflicts} 位因帳號衝突保留人工處理。` : ''}${response.data.departed ? `${response.data.departed} 位建議的成員已離開伺服器，沒有綁定，保留在清單中。` : ''}` };
   }
 </script>
 

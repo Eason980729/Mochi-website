@@ -3,7 +3,7 @@ import type { ScopeResult } from './owner';
 
 export type PatchResult<T> =
   | { ok: true; data: T }
-  | { ok: false; message: string; errors: Record<string, string>; rateLimited?: boolean; savedScope?: ScopeResult };
+  | { ok: false; message: string; errors: Record<string, string>; status?: number; rateLimited?: boolean; savedScope?: ScopeResult };
 
 export const patchJson = <T,>(url: string, body: unknown) => sendJson<T>('PATCH', url, body);
 
@@ -37,7 +37,7 @@ export async function sendJson<T>(method: 'PATCH' | 'POST' | 'PUT' | 'DELETE', u
     // Owner APIs answer a lapsed session with the plain 404 every unknown path gets.
     if (response.status === 404 && data.error === 'Not found') return { ok: false, message: '登入已過期，請重新整理頁面後再登入。', errors: {} };
     return {
-      ok: false, message: data.error ?? '操作失敗，請稍後再試。', errors: data.errors ?? {},
+      ok: false, message: data.error ?? '操作失敗，請稍後再試。', errors: data.errors ?? {}, status: response.status,
       rateLimited: response.status === 429, savedScope: data.savedScope,
     };
   } catch {

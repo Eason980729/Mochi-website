@@ -93,21 +93,28 @@
     const sync = data.sync;
     const lines = [`已設定 ${target.displayName}：${bound}`];
     let kind: 'success' | 'warning' | 'error' = 'success';
-    if (!response.ok) {
+    if (!response.ok && response.rateLimited) {
       kind = 'error';
       lines.push(response.message);
+    } else if (!response.ok || sync?.error) {
+      // 502: the global sync failed for another reason (Discord unreachable, an HTTP error).
+      kind = 'error';
+      lines.push(`設定已寫入，但同步失敗${sync?.error ? `：${sync.error}` : ''}。請重啟 bot 或稍後再試。`);
     } else if (sync?.rateLimited) {
       kind = 'error';
       lines.push(`設定已寫入，但 Discord 限制了斜線指令的同步次數，指令清單還沒更新。${sync.retryAfter ? `請在 ${waitText(sync.retryAfter)}後` : '請稍後'}按「重新同步」，或重啟 bot。`);
-    } else if (sync?.error) {
-      kind = 'error';
-      lines.push(`設定已寫入，但全域同步失敗：${sync.error}。請重啟 bot 或稍後再試。`);
     } else if (sync) {
       lines.push(`全域同步 root command：${sync.rootCommands}`);
     }
     if (sync?.failedGuilds.length) {
       if (kind === 'success') kind = 'warning';
       lines.push('部分伺服器同步失敗：', ...sync.failedGuilds.slice(0, 10).map((item) => `${label(item.guildId)}｜${item.rateLimited ? `Discord 限流${item.retryAfter ? `，${waitText(item.retryAfter)}後可再試` : ''}` : item.error}`));
+    }
+    const skipped = sync?.skippedGuilds ?? [];
+    if (skipped.length) {
+      if (kind === 'success') kind = 'warning';
+      lines.push(`以下 ${skipped.length} 個伺服器沒有嘗試同步，指令清單還沒更新：`, ...skipped.slice(0, 10).map(label),
+        ...(skipped.length > 10 ? [`…還有 ${skipped.length - 10} 個`] : []));
     }
     result = { identifier: target.identifier, kind, lines };
   }

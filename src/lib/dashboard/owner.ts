@@ -42,6 +42,8 @@ export interface ScopeSync {
   /** Seconds until Discord accepts another sync. */
   retryAfter: number | null;
   failedGuilds: { guildId: string; error: string; rateLimited: boolean; retryAfter: number | null }[];
+  /** Guilds not tried: the global sync failed, or a guild sync hit 429 and the rest were left. */
+  skippedGuilds: string[];
 }
 export interface ScopeResult {
   target: ScopeTarget;

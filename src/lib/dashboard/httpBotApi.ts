@@ -1,6 +1,6 @@
 /** Server-only transport for the bot's Cloudflare Access-protected API. */
 import type { BotApi, Channel, DataFile, Guild, GuildFeature, GuildSettings, ModuleOptions, ModuleValues, Role, UserAccess } from './botApi';
-import { BOT_UNAVAILABLE, BotApiError } from './botApiError';
+import { BOT_UNAVAILABLE, BotApiError, DISCORD_UNAVAILABLE } from './botApiError';
 import type { LiveActionResult, LiveData, LotteryData, LotteryRecord, Page, ReactionPanel, RenameResult, TicketV1, TicketV2, WeaponCode } from './data';
 import type { PresenceState, ScopeResult } from './owner';
 
@@ -34,6 +34,9 @@ function baseAddress(value: string) {
     throw new BotApiError('Invalid bot API URL', 503, BOT_UNAVAILABLE);
   }
 }
+
+/** Ticket renames answer 503 { error } when Discord itself is unreachable (routes/tickets.py). */
+const RENAME_PATH = /\/ticket(?:-v2)?\/tickets\/[^/]+\/rename$/;
 
 const segment = encodeURIComponent;
 const guildPath = (guildId: string) => `/guilds/${segment(guildId)}`;
@@ -207,6 +210,13 @@ export class HttpBotApi implements BotApi {
         cache: 'no-store', redirect: 'manual',
       });
       const status = response.status;
+      if (status === 503 && method === 'POST' && RENAME_PATH.test(path) && response.headers.get('content-type')?.includes('application/json')) {
+        const data = await response.json().catch(() => null) as ErrorBody | null;
+        if (typeof data?.error === 'string' && data.error.includes('無法連線到 Discord')) {
+          throw new BotApiError('Bot API could not reach Discord', 503, DISCORD_UNAVAILABLE);
+        }
+        throw new BotApiError(`Bot API returned ${status}`, 503, BOT_UNAVAILABLE);
+      }
       if (status === 401 || status === 503 || (status >= 300 && status < 400) ||
           (status === 403 && response.headers.get('content-type')?.includes('text/html'))) {
         await response.body?.cancel();
@@ -214,7 +224,8 @@ export class HttpBotApi implements BotApi {
       }
       if (!response.ok) {
         const data = await response.json().catch(() => null) as ErrorBody | null;
-        const savedScope = status === 429 && method === 'PUT' && path.startsWith('/owner/scope/') &&
+        // 429 (rate limited) and 502 (global sync failed) both come after the scope was written.
+        const savedScope = (status === 429 || status === 502) && method === 'PUT' && path.startsWith('/owner/scope/') &&
           data?.target && typeof data.unchanged === 'boolean' && data.sync
           ? { target: data.target, unchanged: data.unchanged, sync: data.sync }
           : undefined;
