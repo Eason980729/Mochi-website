@@ -1,0 +1,29 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import OwnerHeader from '../../../components/dashboard/OwnerHeader.astro';
+import OwnerPresence from '../../../components/dashboard/islands/OwnerPresence.svelte';
+import { getBotApi } from '../../../lib/dashboard/botApi';
+import { NOT_FOUND } from '../../../lib/dashboard/context';
+import type { PanelState, PresenceState } from '../../../lib/dashboard/owner';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+if (Astro.locals.owner !== true) return Astro.rewrite(NOT_FOUND);
+
+let presence: PresenceState | null = null;
+let panel: PanelState | null = null;
+try {
+  [presence, panel] = await Promise.all([
+    getBotApi().owner<PresenceState>(user.id, 'GET', '/presence'),
+    getBotApi().owner<PanelState>(user.id, 'GET', '/presence/panel'),
+  ]);
+} catch (cause) {
+  console.error('Owner presence failed', cause);
+}
+---
+<DashboardLayout title="狀態・擁有者面板" user={user}>
+  <OwnerHeader label="PRESENCE" title="狀態" description="對應指令 /presence：Mochi 的在線狀態與自訂狀態。" />
+  {presence && panel ? <OwnerPresence client:only="svelte" initial={presence} initialPanel={panel}><p slot="fallback" class="text-muted">載入中…</p></OwnerPresence>
+    : <p class="text-danger">暫時無法讀取狀態設定，請稍後再試。</p>}
+</DashboardLayout>

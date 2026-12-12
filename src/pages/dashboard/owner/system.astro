@@ -1,0 +1,33 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import OwnerHeader from '../../../components/dashboard/OwnerHeader.astro';
+import OwnerSystem from '../../../components/dashboard/islands/OwnerSystem.svelte';
+import { BotApiError, getBotApi } from '../../../lib/dashboard/botApi';
+import { NOT_FOUND } from '../../../lib/dashboard/context';
+import type { AuthSnapshot, PanelState, SystemSnapshot } from '../../../lib/dashboard/owner';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+if (Astro.locals.owner !== true) return Astro.rewrite(NOT_FOUND);
+
+const api = getBotApi();
+/** The bot's own message when it refused (e.g. "系統監控不可用：N/A。…"), otherwise a general one. */
+const message = (cause: unknown, fallback: string) => (cause instanceof BotApiError && cause.reason ? cause.reason : fallback);
+const [snapshot, panel, auth] = await Promise.allSettled([
+  api.owner<SystemSnapshot>(user.id, 'GET', '/system'),
+  api.owner<PanelState>(user.id, 'GET', '/system/panel'),
+  api.owner<AuthSnapshot>(user.id, 'GET', '/manufacture/auth'),
+]);
+---
+<DashboardLayout title="系統・擁有者面板" user={user}>
+  <OwnerHeader label="SYSTEM" title="系統" description="Mochi 主機、程序與 Docker 的監控數據，固定監控面板，以及製造 API 的憑證狀態。" />
+  <OwnerSystem client:only="svelte"
+    initialSnapshot={snapshot.status === 'fulfilled' ? snapshot.value : null}
+    initialError={snapshot.status === 'rejected' ? message(snapshot.reason, '系統監控暫時無法使用：N/A，請稍後重試。') : null}
+    initialPanel={panel.status === 'fulfilled' ? panel.value : null}
+    initialAuth={auth.status === 'fulfilled' ? auth.value : null}
+    authError={auth.status === 'rejected' ? message(auth.reason, '檢查認證狀態時發生錯誤，請稍後再試。') : null}>
+    <p slot="fallback" class="text-muted">載入中…</p>
+  </OwnerSystem>
+</DashboardLayout>

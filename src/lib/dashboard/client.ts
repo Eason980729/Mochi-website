@@ -12,7 +12,7 @@ export async function getJson<T>(url: string): Promise<PatchResult<T>> {
     const response = await fetch(url, { credentials: 'same-origin' });
     const data = await response.json().catch(() => ({}));
     if (response.ok) return { ok: true, data: data as T };
-    if (response.status === 401) return { ok: false, message: '登入已過期，請重新整理頁面後再登入。', errors: {} };
+    if (response.status === 401 || (response.status === 404 && data.error === 'Not found')) return { ok: false, message: '登入已過期，請重新整理頁面後再登入。', errors: {} };
     return { ok: false, message: data.error ?? '讀取失敗，請稍後再試。', errors: {} };
   } catch {
     return { ok: false, message: '網路連線失敗，請檢查連線後再試。', errors: {} };
@@ -20,7 +20,7 @@ export async function getJson<T>(url: string): Promise<PatchResult<T>> {
 }
 
 /** A JSON write (PATCH, POST, DELETE) to a dashboard API route. */
-export async function sendJson<T>(method: 'PATCH' | 'POST' | 'DELETE', url: string, body: unknown = {}): Promise<PatchResult<T>> {
+export async function sendJson<T>(method: 'PATCH' | 'POST' | 'PUT' | 'DELETE', url: string, body: unknown = {}): Promise<PatchResult<T>> {
   try {
     const response = await fetch(url, {
       method,
@@ -33,6 +33,8 @@ export async function sendJson<T>(method: 'PATCH' | 'POST' | 'DELETE', url: stri
     if (response.status === 401) {
       return { ok: false, message: '登入已過期，請重新整理頁面後再登入。', errors: {} };
     }
+    // Owner APIs answer a lapsed session with the plain 404 every unknown path gets.
+    if (response.status === 404 && data.error === 'Not found') return { ok: false, message: '登入已過期，請重新整理頁面後再登入。', errors: {} };
     return { ok: false, message: data.error ?? '操作失敗，請稍後再試。', errors: data.errors ?? {}, rateLimited: response.status === 429 };
   } catch {
     return { ok: false, message: '網路連線失敗，請檢查連線後再試。', errors: {} };

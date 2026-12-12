@@ -1,0 +1,14 @@
+---
+import Icon from '../Icon.astro';
+
+interface Props {
+  label: string;
+  title: string;
+  description: string;
+}
+const { label, title, description } = Astro.props;
+---
+<a href="/dashboard/owner" class="mb-6 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><Icon name="back" size={16} />回到擁有者面板</a>
+<p class="pixel-label mb-2">OWNER / {label}</p>
+<h1 class="mb-2 text-3xl">{title}</h1>
+<p class="mb-6 text-muted">{description}</p>

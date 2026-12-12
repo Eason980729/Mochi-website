@@ -1,6 +1,5 @@
 ---
 import DashboardLayout from '../../../layouts/DashboardLayout.astro';
-import ComingSoon from '../../../components/dashboard/ComingSoon.astro';
 import Icon from '../../../components/Icon.astro';
 import { NOT_FOUND } from '../../../lib/dashboard/context';
 
@@ -11,25 +10,26 @@ const user = Astro.locals.user!;
 if (Astro.locals.owner !== true) return Astro.rewrite(NOT_FOUND);
 
 const sections = [
-  { icon: 'puzzle', title: '功能綁定', command: '/scope', description: '管理擴充與專屬功能可以在哪些伺服器使用。' },
-  { icon: 'power', title: '系統', command: '/system', description: '主機、程序與 Docker 監控，以及固定監控面板。' },
-  { icon: 'lock', title: '製造 API 憑證', command: '/manufacture auth status', description: '特勤處製造 API 的登入憑證狀態。這是機器人全域的憑證，不屬於單一伺服器。' },
-  { icon: 'sparkles', title: '狀態', command: '/presence', description: '線上狀態與輪播狀態，支援所有活動類型。' },
+  { icon: 'puzzle', title: '功能綁定', href: '/dashboard/owner/scope', command: '/scope', description: '管理擴充與專屬功能可以在哪些伺服器使用。' },
+  { icon: 'power', title: '系統', href: '/dashboard/owner/system', command: '/system・/system-panel', description: '主機、程序與 Docker 監控，以及固定監控面板。' },
+  { icon: 'lock', title: '製造 API 憑證', href: '/dashboard/owner/system#manufacture', command: '/manufacture auth status', description: '特勤處製造 API 的登入憑證狀態。這是機器人全域的憑證，不屬於單一伺服器。' },
+  { icon: 'sparkles', title: '狀態', href: '/dashboard/owner/presence', command: '/presence', description: '線上狀態、輪播與狀態清單，支援所有活動類型。' },
 ] as const;
 ---
 <DashboardLayout title="擁有者面板" user={user}>
   <a href="/dashboard" class="mb-6 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><Icon name="back" size={16} />回到伺服器列表</a>
   <p class="pixel-label mb-2">OWNER</p>
   <h1 class="mb-2 text-3xl">擁有者面板</h1>
-  <p class="mb-8 text-muted">只有機器人擁有者看得到這個頁面。</p>
-  <ul class="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+  <p class="mb-8 text-muted">只有機器人擁有者看得到這個頁面。這裡的操作和 Bot 後台的擁有者指令相同。</p>
+  <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
     {sections.map((section) => (
-      <li class="rounded-lg border border-line bg-surface p-5">
-        <h2 class="mb-1 flex items-center gap-2 text-xl"><Icon name={section.icon} size={20} class="text-accent" />{section.title}</h2>
-        <p class="mb-2 font-mono text-xs text-label">{section.command}</p>
-        <p class="text-sm text-muted">{section.description}</p>
+      <li>
+        <a href={section.href} class="block h-full rounded-lg border border-line bg-surface p-5 transition-colors hover:border-accent">
+          <h2 class="mb-1 flex items-center gap-2 text-xl"><Icon name={section.icon} size={20} class="text-accent" />{section.title}</h2>
+          <p class="mb-2 font-mono text-xs text-label">{section.command}</p>
+          <p class="text-sm text-muted">{section.description}</p>
+        </a>
       </li>
     ))}
   </ul>
-  <ComingSoon description="擁有者面板還在準備中，目前請繼續使用斜線指令。" />
 </DashboardLayout>

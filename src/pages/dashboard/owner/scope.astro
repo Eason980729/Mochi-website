@@ -1,0 +1,30 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import OwnerHeader from '../../../components/dashboard/OwnerHeader.astro';
+import OwnerScope from '../../../components/dashboard/islands/OwnerScope.svelte';
+import { getBotApi } from '../../../lib/dashboard/botApi';
+import { NOT_FOUND } from '../../../lib/dashboard/context';
+import { features } from '../../../lib/dashboard/manifest';
+import type { ScopeOverview } from '../../../lib/dashboard/owner';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+if (Astro.locals.owner !== true) return Astro.rewrite(NOT_FOUND);
+
+let overview: ScopeOverview | null = null;
+let error: string | null = null;
+try {
+  overview = await getBotApi().owner<ScopeOverview>(user.id, 'GET', '/scope');
+} catch (cause) {
+  console.error('Owner scope failed', cause);
+  error = '暫時無法讀取功能綁定，請稍後再試。';
+}
+// The dashboard's feature names, by the command they are bound by (/ai → AI 聊天).
+const names = Object.fromEntries(features.map((feature) => [feature.id, feature.name]));
+---
+<DashboardLayout title="功能綁定・擁有者面板" user={user}>
+  <OwnerHeader label="SCOPE" title="功能綁定" description="對應指令 /scope：決定通用指定與客製化功能可以在哪些伺服器使用。伺服器清單是 Mochi 目前所在的伺服器。" />
+  {overview ? <OwnerScope client:only="svelte" initial={overview} names={names}><p slot="fallback" class="text-muted">載入中…</p></OwnerScope>
+    : <p class="text-danger">{error}</p>}
+</DashboardLayout>

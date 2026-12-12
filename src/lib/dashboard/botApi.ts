@@ -8,6 +8,7 @@ import { BotApiError } from './botApiError';
 import { features, getFeature } from './manifest';
 import { mockData, mockDataFacts, mockDataFile, mockSetLiveChannel } from './mockData';
 import { mockSetCustomerChannel } from './mockCustomer';
+import { mockOwner, type ScopeHost } from './mockOwner';
 import { defaultSettings, type GuildSettings } from './general';
 import type { ModuleOptions, ModuleValues } from './settings';
 import type { FeatureId, FeatureStates, GuildFeature } from './status';
@@ -19,13 +20,6 @@ export interface Guild {
   name: string;
   /** Discord icon hash, or null for the default initials badge. */
   icon: string | null;
-}
-
-/** One feature's bindings, as `/scope 查看` shows them (GET /owner/scope). */
-export interface ScopeBinding {
-  featureId: string;
-  /** Guilds the feature is bound to; empty for Global and Owner features, which cannot be bound. */
-  guildIds: string[];
 }
 
 export interface UserAccess {
@@ -90,8 +84,8 @@ export interface BotApi {
   data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: URLSearchParams): Promise<T>;
   /** A file from a data tab (the CSV backups of /ticket csv and /ticket-v2 csv). */
   dataFile(userId: string, guildId: string, path: string): Promise<DataFile>;
-  /** GET /owner/scope: every feature's bindings. The bot refuses anyone but the owner. */
-  getOwnerScope(userId: string): Promise<ScopeBinding[]>;
+  /** /owner/... (spec §7): the owner panel. The bot answers only the owner, anyone else gets 404. */
+  owner<T>(userId: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>;
   /** GET /guilds/:guildId/channels */
   getChannels(userId: string, guildId: string): Promise<Channel[]>;
   /** GET /guilds/:guildId/roles */
@@ -270,14 +264,18 @@ export class MockBotApi implements BotApi {
     return {};
   }
 
-  async getOwnerScope(userId: string) {
+  async owner<T>(userId: string, method: string, path: string, body: unknown = {}) {
     if (!this.ownerIds.includes(userId)) throw new BotApiError('Owner only', 404);
-    return features.map((feature) => ({
-      featureId: feature.id,
-      guildIds: feature.scope === 'optional' || feature.scope === 'custom'
-        ? mockGuilds.filter((guild) => guild.bound.includes(feature.id)).map((guild) => guild.id)
-        : [],
-    }));
+    const host: ScopeHost = {
+      // The bot's guilds: the dashboard's mock guilds plus its own backend guild.
+      guilds: [...mockGuilds.map((guild, index) => ({ id: guild.id, name: guild.name, memberCount: [128, 42, 17][index] ?? 10 })),
+        { id: '100000000000000009', name: 'Mochi 後台', memberCount: 3 }],
+      bound: (id) => mockGuilds.filter((guild) => guild.bound.includes(id)).map((guild) => guild.id),
+      setBound: (id, guildIds) => {
+        for (const guild of mockGuilds) guild.bound = guild.bound.filter((item) => item !== id).concat(guildIds.includes(guild.id) ? [id] : []);
+      },
+    };
+    return structuredClone(mockOwner(host, method, path, (body ?? {}) as Record<string, unknown>)) as T;
   }
 
   async data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown = {}, query = new URLSearchParams()) {
@@ -395,8 +393,8 @@ export class HttpBotApi implements BotApi {
     return this.request<ModuleOptions>(userId, `/guilds/${guildId}/modules/${featureId}/options`);
   }
 
-  getOwnerScope(userId: string) {
-    return this.request<ScopeBinding[]>(userId, '/owner/scope');
+  owner<T>(userId: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
+    return this.request<T>(userId, `/owner${path}`, method === 'GET' ? {} : { method, body: JSON.stringify(body ?? {}) });
   }
 
   async dataFile(userId: string, guildId: string, path: string) {
