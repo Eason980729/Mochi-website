@@ -18,15 +18,6 @@ export interface Guild {
   icon: string | null;
 }
 
-export interface SettingsChange {
-  /** ISO 8601 time. */
-  at: string;
-  userName: string;
-  /** Manifest feature ID, or null for the general settings pages. */
-  featureId: string | null;
-  summary: string;
-}
-
 /** One feature's bindings, as `/scope 查看` shows them (GET /owner/scope). */
 export interface ScopeBinding {
   featureId: string;
@@ -66,8 +57,6 @@ export interface BotApi {
   getUserAccess(userId: string): Promise<UserAccess>;
   /** GET /guilds/:guildId/features: features this guild may use (Global + bound), each with its setup state. */
   getGuildFeatures(userId: string, guildId: string): Promise<GuildFeature[]>;
-  /** GET /guilds/:guildId/changes (proposed addition to the contract draft): newest first. */
-  getRecentChanges(userId: string, guildId: string, limit?: number): Promise<SettingsChange[]>;
   /** GET /guilds/:guildId/settings */
   getGuildSettings(userId: string, guildId: string): Promise<GuildSettings>;
   /** PATCH /guilds/:guildId/settings: only the given keys change; returns the full settings. */
@@ -106,10 +95,8 @@ interface MockGuild extends Guild {
   /** ticket-v2 panel buttons (only their count is shown, on the overview). */
   ticketButtons: { id: number; name: string }[];
   settings: GuildSettings;
-  changes: SettingsChange[];
 }
 
-const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const mockGuilds: MockGuild[] = [
   {
@@ -130,20 +117,12 @@ const mockGuilds: MockGuild[] = [
         naturalChannelIds: ['300000000000000009'],
         sharedMemory: { '300000000000000005': { collect: true, use: false }, '300000000000000008': { collect: false, use: true }, '300000000000000009': { collect: false, use: false } },
       },
-      'ticket-v2': { panelContent: '有任何問題，請點下方按鈕開單。' },
       manufacture: { channelId: '300000000000000009', autoUpdate: false },
       live: { channelId: '300000000000000002' },
       ticket: { accessRoleIds: ['200000000000000001'] },
     },
     ticketButtons: [{ id: 1, name: '購買諮詢' }, { id: 2, name: '售後服務' }, { id: 3, name: '合作洽談' }],
     settings: { adminRoleIds: ['200000000000000002'] },
-    changes: [
-      { at: minutesAgo(12), userName: 'eason', featureId: 'welcome', summary: '更新了歡迎訊息的發送頻道' },
-      { at: minutesAgo(95), userName: 'eason', featureId: null, summary: '更新了管理角色' },
-      { at: minutesAgo(60 * 26), userName: 'mod_hana', featureId: 'live', summary: '新增了直播主「mochi_live」' },
-      { at: minutesAgo(60 * 24 * 3), userName: 'eason', featureId: 'reaction', summary: '新增了反應身分組面板「遊戲身分」' },
-      { at: minutesAgo(60 * 24 * 6), userName: 'mod_hana', featureId: 'ai', summary: '開啟了伺服器 AI' },
-    ],
   },
   {
     id: '100000000000000002', name: '週末打遊戲', icon: null,
@@ -152,7 +131,6 @@ const mockGuilds: MockGuild[] = [
     modules: { delta: { channelId: '300000000000000008' } },
     ticketButtons: [],
     settings: { ...defaultSettings },
-    changes: [],
   },
   {
     id: '100000000000000003', name: '讀書會', icon: null,
@@ -161,7 +139,6 @@ const mockGuilds: MockGuild[] = [
     modules: {},
     ticketButtons: [],
     settings: { ...defaultSettings },
-    changes: [],
   },
 ];
 
@@ -213,7 +190,6 @@ const emptyStates: FeatureStates = {
   customer: { orderChannelId: null },
 };
 
-const settingLabels: Record<keyof GuildSettings, string> = { adminRoleIds: '管理角色' };
 
 export class MockBotApi implements BotApi {
   constructor(private readonly ownerIds: string[] = []) {}
@@ -236,20 +212,13 @@ export class MockBotApi implements BotApi {
       });
   }
 
-  async getRecentChanges(_userId: string, guildId: string, limit = 5) {
-    return this.guild(guildId).changes.slice(0, limit);
-  }
-
   async getGuildSettings(_userId: string, guildId: string) {
     return structuredClone(this.guild(guildId).settings);
   }
 
-  async updateGuildSettings(userId: string, guildId: string, patch: Partial<GuildSettings>) {
+  async updateGuildSettings(_userId: string, guildId: string, patch: Partial<GuildSettings>) {
     const guild = this.guild(guildId);
-    const changed = (Object.keys(patch) as (keyof GuildSettings)[])
-      .filter((key) => JSON.stringify(patch[key]) !== JSON.stringify(guild.settings[key]));
     guild.settings = { ...guild.settings, ...structuredClone(patch) };
-    if (changed.length) this.log(guild, userId, null, `更新了${changed.map((key) => settingLabels[key]).join('、')}`);
     return structuredClone(guild.settings);
   }
 
@@ -257,17 +226,13 @@ export class MockBotApi implements BotApi {
     return this.moduleValues(this.guild(guildId), featureId as FeatureId);
   }
 
-  async updateModuleSettings(userId: string, guildId: string, featureId: string, patch: ModuleValues) {
+  async updateModuleSettings(_userId: string, guildId: string, featureId: string, patch: ModuleValues) {
     const guild = this.guild(guildId);
     const id = featureId as FeatureId;
     const feature = getFeature(id);
     if (!feature?.settings) throw new BotApiError('Feature has no settings', 404);
-    const before = this.moduleValues(guild, id);
     guild.modules[id] = { ...guild.modules[id], ...structuredClone(patch) };
-    const after = this.moduleValues(guild, id);
-    const changed = feature.settings.filter((setting) => JSON.stringify(before[setting.key]) !== JSON.stringify(after[setting.key]));
-    if (changed.length) this.log(guild, userId, id, `更新了${feature.name}的${changed.map((setting) => setting.label).join('、')}`);
-    return after;
+    return this.moduleValues(guild, id);
   }
 
   async getModuleOptions(_userId: string, guildId: string, featureId: string): Promise<ModuleOptions> {
@@ -337,11 +302,6 @@ export class MockBotApi implements BotApi {
     }
   }
 
-  private log(guild: MockGuild, userId: string, featureId: string | null, summary: string) {
-    const userName = userId === '000000000000000001' ? '測試管理員' : userId;
-    guild.changes.unshift({ at: new Date().toISOString(), userName, featureId, summary });
-    guild.changes.length = Math.min(guild.changes.length, 50);
-  }
 
   private guild(guildId: string) {
     const guild = mockGuilds.find((item) => item.id === guildId);
@@ -371,10 +331,6 @@ export class HttpBotApi implements BotApi {
 
   getGuildFeatures(userId: string, guildId: string) {
     return this.request<GuildFeature[]>(userId, `/guilds/${guildId}/features`);
-  }
-
-  getRecentChanges(userId: string, guildId: string, limit = 5) {
-    return this.request<SettingsChange[]>(userId, `/guilds/${guildId}/changes?limit=${limit}`);
   }
 
   getGuildSettings(userId: string, guildId: string) {

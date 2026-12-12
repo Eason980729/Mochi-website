@@ -199,15 +199,6 @@
           "command": "/ticket-v2 message",
           "description": "客服單建立後，顯示在關閉按鈕上方的提醒。",
           "required": true
-        },
-        {
-          "key": "panelContent",
-          "label": "面板內文",
-          "type": "textarea",
-          "default": "",
-          "maxLength": 3500,
-          "command": "/ticket-v2 panel",
-          "description": "客服面板上顯示的內文。儲存後 Mochi 會更新現有的面板訊息。"
         }
       ],
       "fixed": [
@@ -215,7 +206,8 @@
         "客服單一律開成私人文字頻道，位置在面板所在的類別。",
         "類別的頻道數達到 50 個時無法再開單。",
         "面板最多 25 個按鈕，每個表單按鈕最多 5 個欄位。",
-        "關閉時會儲存 CSV 並刪除頻道；CSV 請用 /ticket-v2 csv 取得。"
+        "關閉時會儲存 CSV 並刪除頻道；CSV 請用 /ticket-v2 csv 取得。",
+        "面板內文只能在用 /ticket-v2 panel 發送面板時填寫。"
       ],
       "status": "available"
     },
@@ -327,15 +319,6 @@
           "required": true
         },
         {
-          "key": "panelContent",
-          "label": "面板額外內容",
-          "type": "textarea",
-          "default": "",
-          "maxLength": 3500,
-          "command": "/ticket panel",
-          "description": "顯示在客服中心面板固定說明下方，可以留空。儲存後 Mochi 會更新現有的面板訊息。"
-        },
-        {
           "key": "accessRoleIds",
           "label": "可查看所有客服單的身分組",
           "type": "roles",
@@ -347,7 +330,8 @@
       ],
       "fixed": [
         "開單表單的欄位固定：客服需求、付款方式、遊戲平台、指定打手、打單時間。",
-        "每位成員同時最多 3 張客服單。"
+        "每位成員同時最多 3 張客服單。",
+        "面板內文只能在用 /ticket panel 發送面板時填寫。"
       ],
       "status": "available"
     },
