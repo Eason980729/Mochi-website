@@ -23,11 +23,6 @@ export async function patchJson<T>(url: string, body: unknown): Promise<PatchRes
   }
 }
 
-/** Tells the page (sidebar dots) that a feature was switched on or off. */
-export function announceFeatureToggle(id: string, enabled: boolean) {
-  document.dispatchEvent(new CustomEvent('mochi:feature-toggled', { detail: { id, enabled } }));
-}
-
 /** Warn before leaving a form with unsaved changes. Returns the cleanup. */
 export function guardUnsaved(isDirty: () => boolean) {
   const handler = (event: BeforeUnloadEvent) => {

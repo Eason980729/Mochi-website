@@ -4,7 +4,9 @@ export type Scope = 'global' | 'optional' | 'custom' | 'owner';
 export type Tab = 'overview' | 'settings' | 'layout' | 'data' | 'advanced';
 export type SettingType =
   | 'boolean' | 'number' | 'text' | 'textarea'
-  | 'select' | 'channel' | 'channels' | 'role' | 'roles' | 'color';
+  | 'select' | 'channel' | 'channels' | 'role' | 'roles' | 'color'
+  /** A table of channels, each with one checkbox per column (e.g. AI shared memory Collect / Use). */
+  | 'channelMatrix';
 
 export interface Setting {
   key: string;
@@ -14,6 +16,8 @@ export interface Setting {
   options?: { value: string; label: string }[];
   min?: number;
   max?: number;
+  /** type = channelMatrix: the checkbox columns. */
+  columns?: { key: string; label: string }[];
   description?: string;
 }
 
@@ -21,6 +25,8 @@ export interface Feature {
   /** Matches the slash command name, e.g. "ticket-v2". */
   id: string;
   name: string;
+  /** One-line description, shown on the overview tab. */
+  description: string;
   scope: Scope;
   tabs: Tab[];
   settings?: Setting[];

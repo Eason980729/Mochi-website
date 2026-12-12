@@ -12,8 +12,10 @@ if (!context) return Astro.rewrite(NOT_FOUND);
 const { guild, features, user } = context;
 const changes = await getBotApi().getRecentChanges(user.id, guild.id, 5);
 
-const enabled = features.filter((feature) => feature.enabled && feature.status === 'available');
-const disabledCount = features.filter((feature) => !feature.enabled && feature.status === 'available').length;
+// Features with nothing to set up (configured === null) are left out of both counts.
+const available = features.filter((feature) => feature.status === 'available');
+const configured = available.filter((feature) => feature.configured === true);
+const notConfiguredCount = available.filter((feature) => feature.configured === false).length;
 const time = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei' });
 const relative = new Intl.RelativeTimeFormat('zh-TW', { numeric: 'auto' });
 function ago(iso: string) {
@@ -29,14 +31,14 @@ function ago(iso: string) {
   <h1 class="mb-8 text-3xl">總覽</h1>
 
   <div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-    <section aria-labelledby="enabled-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
+    <section aria-labelledby="configured-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
       <div class="mb-4 flex items-baseline justify-between gap-3">
-        <h2 id="enabled-heading" class="text-xl">已啟用的功能</h2>
-        <span class="text-sm text-muted">{enabled.length} 個啟用・{disabledCount} 個未啟用</span>
+        <h2 id="configured-heading" class="text-xl">已設定的功能</h2>
+        <span class="text-sm text-muted">{configured.length} 個已設定・{notConfiguredCount} 個尚未設定</span>
       </div>
-      {enabled.length > 0 ? (
+      {configured.length > 0 ? (
         <ul class="grid gap-2 sm:grid-cols-2">
-          {enabled.map((feature) => (
+          {configured.map((feature) => (
             <li>
               <a href={`/dashboard/${guild.id}/${feature.id}`} class="flex min-h-12 items-center gap-3 rounded-md border border-line px-3 hover:border-control hover:bg-subtle">
                 <span class="led shrink-0" aria-hidden="true" />
@@ -47,7 +49,7 @@ function ago(iso: string) {
           ))}
         </ul>
       ) : (
-        <p class="text-muted">目前沒有啟用任何功能。可以從左側選單進入功能頁開啟。</p>
+        <p class="text-muted">目前還沒有設定任何功能。可以從左側選單進入功能頁，查看怎麼設定。</p>
       )}
     </section>
 

@@ -14,8 +14,9 @@ if (!access.owner) return Astro.rewrite(NOT_FOUND);
 
 const sections = [
   { icon: 'puzzle', title: '功能綁定', command: '/scope', description: '管理擴充與專屬功能可以在哪些伺服器使用。' },
-  { icon: 'power', title: '系統', command: '/system', description: '機器人的系統操作與狀態面板。' },
-  { icon: 'sparkles', title: '狀態', command: '/presence', description: '線上狀態與自訂文字狀態。' },
+  { icon: 'power', title: '系統', command: '/system', description: '主機、程序與 Docker 監控，以及固定監控面板。' },
+  { icon: 'lock', title: '製造 API 憑證', command: '/manufacture auth status', description: '特勤處製造 API 的登入憑證狀態。這是機器人全域的憑證，不屬於單一伺服器。' },
+  { icon: 'sparkles', title: '狀態', command: '/presence', description: '線上狀態與輪播狀態，支援所有活動類型。' },
 ] as const;
 ---
 <DashboardLayout title="擁有者面板" user={user} owner>
@@ -23,7 +24,7 @@ const sections = [
   <p class="pixel-label mb-2">OWNER</p>
   <h1 class="mb-2 text-3xl">擁有者面板</h1>
   <p class="mb-8 text-muted">只有機器人擁有者看得到這個頁面。</p>
-  <ul class="mb-8 grid gap-4 md:grid-cols-3">
+  <ul class="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
     {sections.map((section) => (
       <li class="rounded-lg border border-line bg-surface p-5">
         <h2 class="mb-1 flex items-center gap-2 text-xl"><Icon name={section.icon} size={20} class="text-accent" />{section.title}</h2>

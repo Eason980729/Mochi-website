@@ -4,22 +4,17 @@
  * the bot. Every call carries the signed-in Discord user ID; the bot has the final say on access.
  */
 import { BOT_API_MODE, BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, MOCK_OWNER_IDS } from 'astro:env/server';
-import { features, type Scope } from './manifest';
+import { features } from './manifest';
 import { defaultSettings, type GuildSettings } from './general';
+import type { FeatureId, FeatureStates, GuildFeature } from './status';
 
-export type { GuildSettings };
+export type { GuildFeature, GuildSettings };
 
 export interface Guild {
   id: string;
   name: string;
   /** Discord icon hash, or null for the default initials badge. */
   icon: string | null;
-}
-
-/** One feature this guild may use (Global, or bound by the owner) and whether it is switched on. */
-export interface GuildFeature {
-  id: string;
-  enabled: boolean;
 }
 
 export interface SettingsChange {
@@ -61,10 +56,8 @@ export interface BotApi {
   getUserGuilds(userId: string): Promise<Guild[]>;
   /** GET /users/:userId/access (proposed addition to the contract draft). */
   getUserAccess(userId: string): Promise<UserAccess>;
-  /** GET /guilds/:guildId/features */
+  /** GET /guilds/:guildId/features: features this guild may use (Global + bound), each with its setup state. */
   getGuildFeatures(userId: string, guildId: string): Promise<GuildFeature[]>;
-  /** PATCH /guilds/:guildId/features/:id { enabled } */
-  setFeatureEnabled(userId: string, guildId: string, featureId: string, enabled: boolean): Promise<GuildFeature>;
   /** GET /guilds/:guildId/changes (proposed addition to the contract draft): newest first. */
   getRecentChanges(userId: string, guildId: string, limit?: number): Promise<SettingsChange[]>;
   /** GET /guilds/:guildId/settings */
@@ -90,7 +83,8 @@ export class BotApiError extends Error {
 
 interface MockGuild extends Guild {
   bound: string[];
-  disabled: Set<string>;
+  /** Setup facts; features left out report their empty state. */
+  states: Partial<FeatureStates>;
   settings: GuildSettings;
   changes: SettingsChange[];
 }
@@ -101,27 +95,36 @@ const mockGuilds: MockGuild[] = [
   {
     id: '100000000000000001', name: 'Mochi 測試伺服器', icon: null,
     bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket'],
-    disabled: new Set(['valo', 'lottery']),
+    states: {
+      welcome: { channelId: '300000000000000003' },
+      reaction: { panels: 2, mappings: 5 },
+      ai: { enabled: true, modelName: 'Mochi 標準', naturalChannels: 1, blockedChannels: 2 },
+      music: { panelChannelId: '300000000000000008' },
+      'ticket-v2': { panelChannelId: '300000000000000002', buttons: 0 },
+      manufacture: { channelId: '300000000000000009', autoUpdate: false },
+      live: { channelId: '300000000000000002', streamers: 3 },
+      ticket: { panelChannelId: '300000000000000002', accessRoles: 1 },
+    },
     settings: { adminRoleIds: ['200000000000000002'] },
     changes: [
       { at: minutesAgo(12), userName: 'eason', featureId: 'welcome', summary: '更新了歡迎訊息的發送頻道' },
       { at: minutesAgo(95), userName: 'eason', featureId: null, summary: '更新了管理角色' },
-      { at: minutesAgo(60 * 26), userName: 'mod_hana', featureId: 'music', summary: '把預設音量調整為 60' },
+      { at: minutesAgo(60 * 26), userName: 'mod_hana', featureId: 'live', summary: '新增了直播主「mochi_live」' },
       { at: minutesAgo(60 * 24 * 3), userName: 'eason', featureId: 'reaction', summary: '新增了反應身分組面板「遊戲身分」' },
-      { at: minutesAgo(60 * 24 * 6), userName: 'mod_hana', featureId: 'ai', summary: '啟用了AI 聊天' },
+      { at: minutesAgo(60 * 24 * 6), userName: 'mod_hana', featureId: 'ai', summary: '開啟了伺服器 AI' },
     ],
   },
   {
     id: '100000000000000002', name: '週末打遊戲', icon: null,
     bound: ['music', 'valo'],
-    disabled: new Set(['delta']),
+    states: { delta: { channelId: '300000000000000008' } },
     settings: { ...defaultSettings },
     changes: [],
   },
   {
     id: '100000000000000003', name: '讀書會', icon: null,
     bound: [],
-    disabled: new Set(['reaction']),
+    states: {},
     settings: { ...defaultSettings },
     changes: [],
   },
@@ -151,6 +154,23 @@ const mockRoles = (guildId: string): Role[] => [
   { id: '200000000000000006', name: 'Mochi', color: 0x6FCF9B, position: 7, managed: true },
 ];
 
+/** What the bot reports for a feature nobody has set up yet. */
+const emptyStates: FeatureStates = {
+  welcome: { channelId: null },
+  reaction: { panels: 0, mappings: 0 },
+  delta: { channelId: null },
+  ai: { enabled: false, modelName: null, naturalChannels: 0, blockedChannels: 0 },
+  music: { panelChannelId: null },
+  'ticket-v2': { panelChannelId: null, buttons: 0 },
+  valo: {},
+  manufacture: { channelId: null, autoUpdate: false },
+  live: { channelId: null, streamers: 0 },
+  lottery: { pools: 0, activeSessions: 0 },
+  ticket: { panelChannelId: null, accessRoles: 0 },
+  weapon: {},
+  customer: { orderChannelId: null },
+};
+
 const settingLabels: Record<keyof GuildSettings, string> = { adminRoleIds: '管理角色' };
 
 export class MockBotApi implements BotApi {
@@ -166,21 +186,12 @@ export class MockBotApi implements BotApi {
 
   async getGuildFeatures(_userId: string, guildId: string) {
     const guild = this.guild(guildId);
-    const visible = (scope: Scope, id: string) => scope === 'global' || guild.bound.includes(id);
     return features
-      .filter((feature) => feature.scope !== 'owner' && visible(feature.scope, feature.id))
-      .map((feature) => ({ id: feature.id, enabled: !guild.disabled.has(feature.id) }));
-  }
-
-  async setFeatureEnabled(userId: string, guildId: string, featureId: string, enabled: boolean) {
-    const guild = this.guild(guildId);
-    const available = (await this.getGuildFeatures(userId, guildId)).some((feature) => feature.id === featureId);
-    if (!available) throw new BotApiError('Feature not available in this guild', 403);
-    if (enabled) guild.disabled.delete(featureId);
-    else guild.disabled.add(featureId);
-    const name = features.find((feature) => feature.id === featureId)?.name ?? featureId;
-    this.log(guild, userId, featureId, `${enabled ? '啟用' : '停用'}了${name}`);
-    return { id: featureId, enabled };
+      .filter((feature) => feature.scope === 'global' || (feature.scope !== 'owner' && guild.bound.includes(feature.id)))
+      .map((feature) => {
+        const id = feature.id as FeatureId;
+        return { id, state: structuredClone(guild.states[id] ?? emptyStates[id]) } as GuildFeature;
+      });
   }
 
   async getRecentChanges(_userId: string, guildId: string, limit = 5) {
@@ -244,12 +255,6 @@ export class HttpBotApi implements BotApi {
 
   getGuildFeatures(userId: string, guildId: string) {
     return this.request<GuildFeature[]>(userId, `/guilds/${guildId}/features`);
-  }
-
-  setFeatureEnabled(userId: string, guildId: string, featureId: string, enabled: boolean) {
-    return this.request<GuildFeature>(userId, `/guilds/${guildId}/features/${featureId}`, {
-      method: 'PATCH', body: JSON.stringify({ enabled }),
-    });
   }
 
   getRecentChanges(userId: string, guildId: string, limit = 5) {

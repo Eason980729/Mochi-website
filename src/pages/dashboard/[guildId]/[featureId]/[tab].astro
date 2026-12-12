@@ -1,9 +1,10 @@
 ---
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import ComingSoon from '../../../../components/dashboard/ComingSoon.astro';
-import FeatureToggle from '../../../../components/dashboard/islands/FeatureToggle.svelte';
+import { getBotApi } from '../../../../lib/dashboard/botApi';
 import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
 import { featureTabs, scopeLabels } from '../../../../lib/dashboard/manifest';
+import { describeSetup } from '../../../../lib/dashboard/status';
 
 export const prerender = false;
 
@@ -17,8 +18,15 @@ if (!context || !feature || !tab) return Astro.rewrite(NOT_FOUND);
 const base = `/dashboard/${context.guild.id}/${feature.id}`;
 const soon = feature.status === 'coming_soon';
 const otherTabs = visibleTabs.filter((item) => item.id !== 'overview');
+// Setup text needs channel names, so only the overview tab asks the bot for the channel list.
+let setup = null;
+if (tab.id === 'overview' && !soon) {
+  const channels = await getBotApi().getChannels(context.user.id, context.guild.id);
+  const names = new Map(channels.map((channel) => [channel.id, channel.name]));
+  setup = describeSetup(feature.state, (id) => (names.has(id) ? `#${names.get(id)}` : '#已刪除的頻道'));
+}
 const descriptions: Record<string, string> = {
-  overview: '在這裡開啟或關閉這個功能，並查看目前的狀態。',
+  overview: '這個功能目前的設定狀態。',
   settings: '頻道、身分組與各項數值設定。',
   layout: '用模板或直接編輯，調整這個功能送出的訊息樣式。',
   data: '管理這個功能的內容與紀錄。',
@@ -30,11 +38,11 @@ const descriptions: Record<string, string> = {
   <div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
     <h1 class="text-3xl">{feature.name}</h1>
     <span class="text-sm text-label">{scopeLabels[feature.scope as keyof typeof scopeLabels]}</span>
-    {!soon && (
-      <span data-feature-badge={feature.id} data-enabled={String(feature.enabled)}
-        class="inline-flex items-center gap-2 rounded-full border border-line px-3 py-0.5 text-sm text-muted data-[enabled=true]:border-accent data-[enabled=true]:text-accent">
-        <span class="feature-dot size-2 rounded-full" aria-hidden="true" />
-        <span data-feature-badge-text>{feature.enabled ? '已啟用' : '未啟用'}</span>
+    {!soon && feature.configured != null && (
+      <span class:list={['inline-flex items-center gap-2 rounded-full border px-3 py-0.5 text-sm',
+        feature.configured ? 'border-accent text-accent' : 'border-line text-muted']}>
+        <span class="feature-dot size-2 rounded-full" data-configured={String(feature.configured)} aria-hidden="true" />
+        {feature.configured ? '已設定' : '尚未設定'}
       </span>
     )}
   </div>
@@ -58,11 +66,22 @@ const descriptions: Record<string, string> = {
       </nav>
       {tab.id === 'overview' ? (
         <div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <section aria-labelledby="toggle-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
-            <h2 id="toggle-heading" class="mb-4 text-xl">啟用狀態</h2>
-            <FeatureToggle client:only="svelte" guildId={context.guild.id} featureId={feature.id} featureName={feature.name} enabled={feature.enabled}>
-              <p slot="fallback" class="text-muted">載入中…</p>
-            </FeatureToggle>
+          <section aria-labelledby="setup-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
+            <h2 id="setup-heading" class="mb-4 text-xl">{feature.configured == null ? '功能說明' : '設定狀態'}</h2>
+            <p class="mb-4 text-muted">{feature.description}</p>
+            {setup && (
+              <div class:list={['rounded-md border p-4', setup.configured ? 'border-accent bg-tint' : 'border-line']}>
+                <p class="flex items-start gap-2 font-semibold">
+                  {setup.configured != null && <span class="feature-dot mt-2 size-2 shrink-0 rounded-full" data-configured={String(setup.configured)} aria-hidden="true" />}
+                  <span>{setup.configured === true && '已設定：'}{setup.configured === false && '尚未設定：'}{setup.summary}</span>
+                </p>
+                {setup.details.length > 0 && (
+                  <ul class:list={['mt-2 space-y-1 text-sm text-muted', setup.configured != null && 'pl-4']}>
+                    {setup.details.map((line) => <li>{line}</li>)}
+                  </ul>
+                )}
+              </div>
+            )}
           </section>
           {otherTabs.length > 0 && (
             <section aria-labelledby="tabs-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">

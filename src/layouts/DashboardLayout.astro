@@ -28,7 +28,7 @@ const user = context?.user ?? Astro.props.user;
 const owner = context?.owner ?? Astro.props.owner ?? false;
 const base = context ? `/dashboard/${context.guild.id}` : '';
 
-type NavItem = { key: string; label: string; href: string; icon?: Parameters<typeof Icon>[0]['name']; enabled?: boolean; soon?: boolean };
+type NavItem = { key: string; label: string; href: string; icon?: Parameters<typeof Icon>[0]['name']; configured?: boolean | null; soon?: boolean };
 const groups: { label?: string; items: NavItem[] }[] = context ? [
   {
     items: [
@@ -40,7 +40,7 @@ const groups: { label?: string; items: NavItem[] }[] = context ? [
     label: scopeLabels[scope],
     items: context.features.filter((feature) => feature.scope === scope).map((feature) => ({
       key: `feature/${feature.id}`, label: feature.name, href: `${base}/${feature.id}`,
-      enabled: feature.enabled, soon: feature.status === 'coming_soon',
+      configured: feature.configured, soon: feature.status === 'coming_soon',
     })),
   })).filter((group) => group.items.length > 0),
   { items: [{ key: 'templates', label: '模板庫', href: `${base}/templates`, icon: 'template' }] },
@@ -116,12 +116,11 @@ const groups: { label?: string; items: NavItem[] }[] = context ? [
                             current ? 'bg-tint font-semibold text-ink' : 'text-muted hover:bg-subtle hover:text-ink']}>
                           {item.icon
                             ? <Icon name={item.icon} size={18} />
-                            : item.soon
-                              ? <span class="ml-1 mr-1 size-2 shrink-0 rounded-full border border-control" />
-                              : <span class="feature-dot ml-1 mr-1 size-2 shrink-0 rounded-full" data-feature-dot={item.key.slice(8)} data-enabled={String(Boolean(item.enabled))} />}
+                            : <span class:list={['ml-1 mr-1 size-2 shrink-0 rounded-full', item.configured != null && !item.soon && 'feature-dot']}
+                                data-configured={item.configured == null || item.soon ? undefined : String(item.configured)} aria-hidden="true" />}
                           <span class="min-w-0 flex-1 truncate">{item.label}</span>
                           {item.soon && <span class="rounded border border-line px-1.5 text-[11px] leading-5 text-label">即將推出</span>}
-                          {!item.icon && !item.soon && <span class="sr-only" data-feature-state={item.key.slice(8)}>{item.enabled ? '（已啟用）' : '（未啟用）'}</span>}
+                          {item.configured != null && !item.soon && <span class="sr-only">{item.configured ? '（已設定）' : '（尚未設定）'}</span>}
                         </a>
                       </li>
                     );
@@ -156,14 +155,6 @@ const groups: { label?: string; items: NavItem[] }[] = context ? [
         document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && sidebar.hasAttribute('data-open')) { set(false); toggle.focus(); } });
         matchMedia('(min-width: 64rem)').addEventListener('change', (event) => { if (event.matches) set(false); });
       }
-      // Keep the sidebar dot and the feature header badge in step with the overview toggle.
-      document.addEventListener('mochi:feature-toggled', (event) => {
-        const { id, enabled } = (event as CustomEvent<{ id: string; enabled: boolean }>).detail;
-        document.querySelectorAll<HTMLElement>(`[data-feature-dot="${id}"], [data-feature-badge="${id}"]`)
-          .forEach((element) => { element.dataset.enabled = String(enabled); });
-        document.querySelectorAll(`[data-feature-state="${id}"]`).forEach((element) => { element.textContent = enabled ? '（已啟用）' : '（未啟用）'; });
-        document.querySelectorAll(`[data-feature-badge="${id}"] [data-feature-badge-text]`).forEach((element) => { element.textContent = enabled ? '已啟用' : '未啟用'; });
-      });
     </script>
   </body>
 </html>

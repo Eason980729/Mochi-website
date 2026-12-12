@@ -42,9 +42,9 @@
   .pixel-label { font-family: var(--site-pixel-font); font-size: 1rem; line-height: 1.5; letter-spacing: .02em; color: var(--site-label); text-transform: uppercase; }
   /* Same hard pixel shadow as the homepage "screen" card. */
   .pixel-card { border: 2px solid var(--site-screen-border); background: var(--site-surface); box-shadow: 4px 4px 0 var(--site-screen-shadow); border-radius: 6px; }
-  /* Enabled = LED green; disabled = hollow ring. Driven by data-enabled so scripts can flip it. */
+  /* Set up = LED green; not set up = hollow ring. Features with nothing to set up get no dot. */
   .feature-dot { border: 1px solid var(--site-control-border); }
-  [data-enabled='true'] > .feature-dot, .feature-dot[data-enabled='true'] { border: 0; background: var(--site-led); box-shadow: 0 0 0 1px var(--site-led-ring); }
+  .feature-dot[data-configured='true'] { border: 0; background: var(--site-led); box-shadow: 0 0 0 1px var(--site-led-ring); }
   .led { display: inline-block; width: .5rem; height: .5rem; border-radius: 9999px; background: var(--site-led); box-shadow: 0 0 0 1px var(--site-led-ring); }
 }
 
