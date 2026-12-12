@@ -45,6 +45,12 @@ const query = `?next=${encodeURIComponent(next)}`;
         以測試帳號登入（僅限本機開發）
       </a>
     )}
+    {devLogin && (
+      <a href={`/api/auth/dev-login${query}&as=member`}
+        class="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-md px-6 text-sm text-muted underline underline-offset-2 hover:text-ink">
+        以非擁有者測試帳號登入
+      </a>
+    )}
     <p class="mt-8 text-xs leading-relaxed text-muted">
       Mochi 只會讀取你的 Discord 名稱、頭像與所在伺服器清單，用來確認你能管理哪些伺服器，不會代你發送訊息。
       詳見<a href="/docs/privacy" class="text-link underline underline-offset-2">隱私權政策</a>。

@@ -2,15 +2,13 @@
 import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 import ComingSoon from '../../../components/dashboard/ComingSoon.astro';
 import Icon from '../../../components/Icon.astro';
-import { getBotApi } from '../../../lib/dashboard/botApi';
 import { NOT_FOUND } from '../../../lib/dashboard/context';
 
 export const prerender = false;
 
 const user = Astro.locals.user!;
-const access = await getBotApi().getUserAccess(user.id);
-// Not the owner: answer as if the page did not exist.
-if (!access.owner) return Astro.rewrite(NOT_FOUND);
+// The middleware already answers 404 to anyone else; checked again here in case it is bypassed.
+if (Astro.locals.owner !== true) return Astro.rewrite(NOT_FOUND);
 
 const sections = [
   { icon: 'puzzle', title: '功能綁定', command: '/scope', description: '管理擴充與專屬功能可以在哪些伺服器使用。' },
@@ -19,7 +17,7 @@ const sections = [
   { icon: 'sparkles', title: '狀態', command: '/presence', description: '線上狀態與輪播狀態，支援所有活動類型。' },
 ] as const;
 ---
-<DashboardLayout title="擁有者面板" user={user} owner>
+<DashboardLayout title="擁有者面板" user={user}>
   <a href="/dashboard" class="mb-6 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><Icon name="back" size={16} />回到伺服器列表</a>
   <p class="pixel-label mb-2">OWNER</p>
   <h1 class="mb-2 text-3xl">擁有者面板</h1>

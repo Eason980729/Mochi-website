@@ -60,8 +60,9 @@ export function validateModulePatch(feature: Feature, body: unknown, context: Mo
   const patch: ModuleValues = {};
   const errors: Record<string, string> = {};
 
-  // Parents first, so a dependent select is checked against the new parent value.
-  const keys = Object.keys(input).sort((a, b) => Number(Boolean(settings.get(a)?.dependsOn)) - Number(Boolean(settings.get(b)?.dependsOn)));
+  // Settings that look at another one (dependsOn, lockedBy) last, so they see its new value.
+  const later = (key: string) => Number(Boolean(settings.get(key)?.dependsOn || settings.get(key)?.lockedBy));
+  const keys = Object.keys(input).sort((a, b) => later(a) - later(b));
   for (const key of keys) {
     const setting = settings.get(key);
     if (!setting) { errors[key] = '不支援的設定項目。'; continue; }
@@ -120,7 +121,10 @@ function checkValue(
     case 'roles': {
       const limit = setting.max ?? LIST_LIMIT;
       if (!Array.isArray(value) || value.length > limit) return { error: `最多選擇 ${limit} 個身分組。` };
-      if (!value.every((id) => isSnowflake(id) && assignable.has(id))) return { error: '包含不存在或無法使用的身分組。' };
+      // Saved roles stay valid even if they are no longer assignable: removing them is what addOnly forbids.
+      const kept = new Set(setting.addOnly ? (context.current[setting.key] as string[] | null) ?? [] : []);
+      if (!value.every((id) => isSnowflake(id) && (assignable.has(id) || kept.has(id)))) return { error: '包含不存在或無法使用的身分組。' };
+      if ([...kept].some((id) => !value.includes(id))) return { error: `已加入的身分組無法移除（${setting.command ?? '指令'} 只能新增）。` };
       return { value: [...new Set(value as string[])] };
     }
     case 'channelMatrix': {
@@ -134,13 +138,16 @@ function checkValue(
           if (!columns.some((item) => item.key === column) || typeof checked !== 'boolean') return { error: '資料格式不正確。' };
         }
       }
-      return { value: normalizeMatrix(rows as MatrixValue, columns) };
-    }
-    case 'order': {
-      const choices = optionSetFor(setting, values, context.options).options.map((option) => option.value);
-      const ok = Array.isArray(value) && value.length === choices.length && new Set(value).size === value.length
-        && value.every((item) => typeof item === 'string' && choices.includes(item));
-      return ok ? { value } : { error: '項目已經變更，請重新整理頁面後再排序。' };
+      const next = normalizeMatrix(rows as MatrixValue, columns);
+      // Rows of channels blocked before and after this save: the command would be refused in them.
+      if (setting.lockedBy) {
+        const before = new Set((context.current[setting.lockedBy] as string[] | null) ?? []);
+        const after = new Set((values[setting.lockedBy] as string[] | null) ?? []);
+        const old = normalizeMatrix((context.current[setting.key] as MatrixValue | null) ?? {}, columns);
+        const changed = [...before].filter((id) => after.has(id) && JSON.stringify(old[id] ?? null) !== JSON.stringify(next[id] ?? null));
+        if (changed.length) return { error: '隔離頻道的共同知識庫設定無法變更；請先解除隔離。' };
+      }
+      return { value: next };
     }
     default:
       return { error: '這個項目目前無法從後台設定。' };

@@ -27,7 +27,8 @@
           "default": "",
           "maxLength": 4000,
           "command": "/welcome message",
-          "description": "可以使用 {user}（提及新成員）和 {server}（伺服器名稱）。留空時使用「歡迎 {user} 加入 {server}！」。"
+          "description": "可以使用 {user}（提及新成員）和 {server}（伺服器名稱）。留空時使用「歡迎 {user} 加入 {server}！」。",
+          "required": true
         }
       ],
       "fixed": [
@@ -156,8 +157,9 @@
             }
           ],
           "command": "/ai shared-memory collect-on/off、use-on/off",
-          "description": "Collect：這個頻道的新訊息會進入伺服器的共同知識庫。Use：這個頻道的 AI 可以搜尋共同知識庫。Collect 進來的內容，任何 Use 頻道都可能搜尋到。",
-          "forcedBy": "naturalChannelIds"
+          "description": "Collect：這個頻道的新訊息會進入伺服器的共同知識庫。Use：這個頻道的 AI 可以搜尋共同知識庫。Collect 進來的內容，任何 Use 頻道都可能搜尋到。指令要在該頻道裡執行，而隔離頻道會拒絕 AI 操作，所以隔離頻道的設定無法變更。",
+          "forcedBy": "naturalChannelIds",
+          "lockedBy": "blockedChannelIds"
         }
       ],
       "fixed": [
@@ -195,7 +197,8 @@
           "default": "請稍後，客服人員會盡快協助您。",
           "maxLength": 4000,
           "command": "/ticket-v2 message",
-          "description": "客服單建立後，顯示在關閉按鈕上方的提醒。"
+          "description": "客服單建立後，顯示在關閉按鈕上方的提醒。",
+          "required": true
         },
         {
           "key": "panelContent",
@@ -205,13 +208,6 @@
           "maxLength": 3500,
           "command": "/ticket-v2 panel",
           "description": "客服面板上顯示的內文。儲存後 Mochi 會更新現有的面板訊息。"
-        },
-        {
-          "key": "buttonOrder",
-          "label": "面板按鈕順序",
-          "type": "order",
-          "optionsFrom": "bot",
-          "description": "調整客服面板上按鈕的排列順序。新增或刪除按鈕請用 /ticket-v2 button-add、button-remove。"
         }
       ],
       "fixed": [
@@ -327,7 +323,8 @@
           "default": "請稍後，客服人員會盡快協助您，請先描述您的需求。",
           "maxLength": 4000,
           "command": "/ticket message",
-          "description": "客服單建立後自動傳送的訊息。"
+          "description": "客服單建立後自動傳送的訊息。",
+          "required": true
         },
         {
           "key": "panelContent",
@@ -343,9 +340,9 @@
           "label": "可查看所有客服單的身分組",
           "type": "roles",
           "default": [],
-          "max": 25,
           "command": "/ticket access",
-          "description": "持有這些身分組的成員可以查看所有客服單；變更會同步到開啟中的客服單。"
+          "description": "持有這些身分組的成員可以查看所有客服單；新增時會同步到開啟中的客服單。和指令一樣只能新增，無法移除。",
+          "addOnly": true
         }
       ],
       "fixed": [

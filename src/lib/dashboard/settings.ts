@@ -25,7 +25,7 @@ export type MatrixValue = Record<string, Record<string, boolean>>;
 /** Discord channel types the bot accepts as a text channel: 0 text, 5 announcement. */
 export const TEXT_CHANNEL_TYPES = [0, 5];
 
-/** The choices for a select or order setting, given the current form values. */
+/** The choices for a select setting, given the current form values. */
 export function optionSetFor(setting: Setting, values: ModuleValues, options: ModuleOptions): OptionSet {
   if (setting.options) return { options: setting.options };
   const entry = options[setting.key];

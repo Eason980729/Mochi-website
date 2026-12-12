@@ -16,7 +16,6 @@ export interface GuildContext {
   guild: Guild;
   /** Manifest features this guild may use (Global + bound), in manifest order. */
   features: GuildFeatureView[];
-  owner: boolean;
 }
 
 /**
@@ -30,14 +29,13 @@ export async function loadGuildContext(Astro: AstroGlobal): Promise<GuildContext
   if (!user || !guildId) return null;
   const api = getBotApi();
   try {
-    const [guilds, access] = await Promise.all([api.getUserGuilds(user.id), api.getUserAccess(user.id)]);
+    const guilds = await api.getUserGuilds(user.id);
     const guild = guilds.find((item) => item.id === guildId);
     if (!guild) return null;
     const states = new Map<string, GuildFeature>((await api.getGuildFeatures(user.id, guild.id)).map((item) => [item.id, item]));
     return {
       user,
       guild,
-      owner: access.owner,
       features: features
         .filter((feature) => feature.scope !== 'owner' && states.has(feature.id))
         .map((feature) => {

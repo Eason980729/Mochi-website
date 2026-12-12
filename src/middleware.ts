@@ -1,10 +1,34 @@
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { isUnpublishedHtml } from './data/docs-publication';
-import { readSession } from './lib/dashboard/session';
+import { notFound } from './lib/dashboard/api';
+import { getBotApi } from './lib/dashboard/botApi';
+import { NOT_FOUND } from './lib/dashboard/context';
+import { readSession, type SessionUser } from './lib/dashboard/session';
+
+const isUnder = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+/** Asks the bot whether this user is the bot owner. Fails closed: any error means "not the owner". */
+async function isOwner(user: SessionUser | null) {
+  if (!user) return false;
+  try {
+    return (await getBotApi().getUserAccess(user.id)).owner === true;
+  } catch (error) {
+    console.error('Owner check failed', error);
+    return false;
+  }
+}
 
 const dashboardAuth = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
   if (context.isPrerendered) return next();
+  // Owner APIs: anyone but the owner, signed in or not, gets the same 404 as a missing API path.
+  if (isUnder(pathname, '/api/owner')) {
+    const user = await readSession(context.cookies);
+    if (!(await isOwner(user))) return notFound();
+    context.locals.user = user!;
+    context.locals.owner = true;
+    return next();
+  }
   // Dashboard JSON API: the session is required, and the route itself checks guild access.
   if (pathname.startsWith('/api/guilds/')) {
     const user = await readSession(context.cookies);
@@ -19,7 +43,12 @@ const dashboardAuth = defineMiddleware(async (context, next) => {
     const nextPath = context.url.pathname + context.url.search;
     return context.redirect(`/dashboard/login?next=${encodeURIComponent(nextPath)}`);
   }
-  const response = await next();
+  // Decided here, on the server, for every signed-in page: the layout reads only this value.
+  context.locals.owner = await isOwner(user);
+  // Owner panel: anyone else gets the dashboard 404, the same page as an unknown address.
+  const response = isUnder(pathname, '/dashboard/owner') && !context.locals.owner
+    ? await context.rewrite(NOT_FOUND)
+    : await next();
   // Signed-in pages are per-user: never cache or index them.
   response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('X-Robots-Tag', 'noindex');

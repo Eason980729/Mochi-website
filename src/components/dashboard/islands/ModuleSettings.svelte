@@ -5,7 +5,6 @@
   import ChannelPicker from '../fields/ChannelPicker.svelte';
   import ChannelMatrix from '../fields/ChannelMatrix.svelte';
   import RolePicker from '../fields/RolePicker.svelte';
-  import OrderList from '../fields/OrderList.svelte';
   import Switch from '../fields/Switch.svelte';
   import { guardUnsaved, patchJson, sameValue } from '../../../lib/dashboard/client';
   import type { Setting } from '../../../lib/dashboard/manifest';
@@ -72,6 +71,20 @@
     return Object.fromEntries(((values[setting.forcedBy] as string[]) ?? []).map((id) => [id, `${other?.label ?? ''}：強制開啟`]));
   }
 
+  /** Matrix rows that cannot change: channels in the lockedBy setting both as saved and as edited. */
+  function lockedRows(setting: Setting): Record<string, string> {
+    if (!setting.lockedBy) return {};
+    const key = setting.lockedBy;
+    const edited = new Set((values[key] as string[]) ?? []);
+    const label = settings.find((item) => item.key === key)?.label ?? '';
+    return Object.fromEntries(((saved[key] as string[]) ?? []).filter((id) => edited.has(id)).map((id) => [id, `${label}：無法變更`]));
+  }
+  /** addOnly lists: saved items cannot be removed (items added since the last save still can). */
+  function lockedItems(setting: Setting): Record<string, string> {
+    if (!setting.addOnly) return {};
+    return Object.fromEntries(((saved[setting.key] as string[]) ?? []).map((id) => [id, '無法移除']));
+  }
+
   async function save() {
     saving = true;
     message = null;
@@ -136,13 +149,11 @@
         <ChannelPicker label={setting.label} {channels} value={(value as string[]) ?? []} disabled={conflicts(setting)} {describedby}
           onchange={(next) => update(setting, next)} />
       {:else if setting.type === 'roles'}
-        <RolePicker label={setting.label} {roles} value={(value as string[]) ?? []} {describedby} onchange={(next) => update(setting, next)} />
+        <RolePicker label={setting.label} {roles} value={(value as string[]) ?? []} locked={lockedItems(setting)} {describedby}
+          onchange={(next) => update(setting, next)} />
       {:else if setting.type === 'channelMatrix'}
         <ChannelMatrix label={setting.label} {channels} columns={setting.columns ?? []} value={(value as MatrixValue) ?? {}}
-          forced={forcedRows(setting)} {describedby} onchange={(next) => update(setting, next)} />
-      {:else if setting.type === 'order'}
-        <OrderList label={setting.label} items={optionSetFor(setting, values, options).options} value={(value as string[]) ?? []} {describedby}
-          onchange={(next) => update(setting, next)} />
+          forced={forcedRows(setting)} locked={lockedRows(setting)} {describedby} onchange={(next) => update(setting, next)} />
       {:else if setting.type === 'select'}
         {@const set = optionSetFor(setting, values, options)}
         {@const chosen = set.options.find((option) => option.value === value)}

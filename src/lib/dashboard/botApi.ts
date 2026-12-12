@@ -27,6 +27,13 @@ export interface SettingsChange {
   summary: string;
 }
 
+/** One feature's bindings, as `/scope 查看` shows them (GET /owner/scope). */
+export interface ScopeBinding {
+  featureId: string;
+  /** Guilds the feature is bound to; empty for Global and Owner features, which cannot be bound. */
+  guildIds: string[];
+}
+
 export interface UserAccess {
   /** Bot owner (owner panel). Decided by the bot from the Discord user ID. */
   owner: boolean;
@@ -71,6 +78,8 @@ export interface BotApi {
   updateModuleSettings(userId: string, guildId: string, featureId: string, patch: ModuleValues): Promise<ModuleValues>;
   /** GET /guilds/:guildId/modules/:id/options: lists for settings with optionsFrom 'bot'. */
   getModuleOptions(userId: string, guildId: string, featureId: string): Promise<ModuleOptions>;
+  /** GET /owner/scope: every feature's bindings. The bot refuses anyone but the owner. */
+  getOwnerScope(userId: string): Promise<ScopeBinding[]>;
   /** GET /guilds/:guildId/channels */
   getChannels(userId: string, guildId: string): Promise<Channel[]>;
   /** GET /guilds/:guildId/roles */
@@ -94,7 +103,7 @@ interface MockGuild extends Guild {
   facts: Partial<FeatureStates>;
   /** Stored settings per feature; missing keys fall back to the manifest default. */
   modules: Partial<Record<FeatureId, ModuleValues>>;
-  /** ticket-v2 panel buttons in panel order (the bot's ticket_v2_buttons.position). */
+  /** ticket-v2 panel buttons (only their count is shown, on the overview). */
   ticketButtons: { id: number; name: string }[];
   settings: GuildSettings;
   changes: SettingsChange[];
@@ -119,7 +128,7 @@ const mockGuilds: MockGuild[] = [
         enabled: true, modelKey: 'mochi-standard', thinkingMode: 'medium', guildTone: '',
         blockedChannelIds: ['300000000000000005', '300000000000000006'],
         naturalChannelIds: ['300000000000000009'],
-        sharedMemory: { '300000000000000008': { collect: false, use: true }, '300000000000000009': { collect: false, use: false } },
+        sharedMemory: { '300000000000000005': { collect: true, use: false }, '300000000000000008': { collect: false, use: true }, '300000000000000009': { collect: false, use: false } },
       },
       'ticket-v2': { panelContent: '有任何問題，請點下方按鈕開單。' },
       manufacture: { channelId: '300000000000000009', autoUpdate: false },
@@ -254,11 +263,7 @@ export class MockBotApi implements BotApi {
     const feature = getFeature(id);
     if (!feature?.settings) throw new BotApiError('Feature has no settings', 404);
     const before = this.moduleValues(guild, id);
-    const { buttonOrder, ...rest } = structuredClone(patch);
-    if (id === 'ticket-v2' && Array.isArray(buttonOrder)) {
-      guild.ticketButtons = (buttonOrder as string[]).map((value) => guild.ticketButtons.find((button) => String(button.id) === value)!);
-    }
-    guild.modules[id] = { ...guild.modules[id], ...rest };
+    guild.modules[id] = { ...guild.modules[id], ...structuredClone(patch) };
     const after = this.moduleValues(guild, id);
     const changed = feature.settings.filter((setting) => JSON.stringify(before[setting.key]) !== JSON.stringify(after[setting.key]));
     if (changed.length) this.log(guild, userId, id, `更新了${feature.name}的${changed.map((setting) => setting.label).join('、')}`);
@@ -266,17 +271,24 @@ export class MockBotApi implements BotApi {
   }
 
   async getModuleOptions(_userId: string, guildId: string, featureId: string): Promise<ModuleOptions> {
-    const guild = this.guild(guildId);
+    this.guild(guildId);
     if (featureId === 'ai') {
       return {
         modelKey: { default: mockModels[1].key, options: mockModels.map((model) => ({ value: model.key, label: model.name, description: `速度：${model.speed}` })) },
         thinkingMode: { options: [], byParent: Object.fromEntries(mockModels.map((model) => [model.key, model.reasoning])) },
       };
     }
-    if (featureId === 'ticket-v2') {
-      return { buttonOrder: { options: guild.ticketButtons.map((button) => ({ value: String(button.id), label: button.name })) } };
-    }
     return {};
+  }
+
+  async getOwnerScope(userId: string) {
+    if (!this.ownerIds.includes(userId)) throw new BotApiError('Owner only', 404);
+    return features.map((feature) => ({
+      featureId: feature.id,
+      guildIds: feature.scope === 'optional' || feature.scope === 'custom'
+        ? mockGuilds.filter((guild) => guild.bound.includes(feature.id)).map((guild) => guild.id)
+        : [],
+    }));
   }
 
   async getChannels(_userId: string, guildId: string) {
@@ -301,7 +313,6 @@ export class MockBotApi implements BotApi {
       values.modelKey = model.key;
       values.thinkingMode ??= model.reasoning.default;
     }
-    if (id === 'ticket-v2') values.buttonOrder = guild.ticketButtons.map((button) => String(button.id));
     return values;
   }
 
@@ -388,6 +399,10 @@ export class HttpBotApi implements BotApi {
 
   getModuleOptions(userId: string, guildId: string, featureId: string) {
     return this.request<ModuleOptions>(userId, `/guilds/${guildId}/modules/${featureId}/options`);
+  }
+
+  getOwnerScope(userId: string) {
+    return this.request<ScopeBinding[]>(userId, '/owner/scope');
   }
 
   getChannels(userId: string, guildId: string) {

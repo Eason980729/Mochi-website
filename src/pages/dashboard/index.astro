@@ -8,9 +8,9 @@ export const prerender = false;
 
 const user = Astro.locals.user!;
 const api = getBotApi();
-const [guilds, access] = await Promise.all([api.getUserGuilds(user.id), api.getUserAccess(user.id)]);
+const guilds = await api.getUserGuilds(user.id);
 ---
-<DashboardLayout title="選擇伺服器" user={user} owner={access.owner}>
+<DashboardLayout title="選擇伺服器" user={user}>
   <p class="pixel-label mb-2">SELECT SERVER</p>
   <h1 class="mb-2 text-3xl">選擇伺服器</h1>
   <p class="mb-8 text-muted">這裡列出 Mochi 已加入、而且你有權限管理的伺服器。</p>

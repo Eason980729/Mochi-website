@@ -8,10 +8,12 @@
     value: MatrixValue;
     /** Rows forced fully on, with the reason (e.g. natural-conversation channels). Stored values are kept. */
     forced?: Record<string, string>;
+    /** Rows that cannot change, with the reason (e.g. blocked channels). They show the stored values. */
+    locked?: Record<string, string>;
     describedby?: string;
     onchange: (value: MatrixValue) => void;
   }
-  let { label, channels, columns, value, forced = {}, describedby, onchange }: Props = $props();
+  let { label, channels, columns, value, forced = {}, locked = {}, describedby, onchange }: Props = $props();
   let query = $state('');
   let checkedOnly = $state(false);
 
@@ -54,7 +56,8 @@
             <tr><th scope="rowgroup" colspan={columns.length + 1} class="bg-bg px-3 py-1.5 text-left text-xs font-semibold text-label">{group.category}</th></tr>
           {/if}
           {#each group.channels as channel (channel.id)}
-            {@const reason = forced[channel.id]}
+            {@const reason = locked[channel.id] ?? forced[channel.id]}
+            {@const on = !locked[channel.id] && Boolean(forced[channel.id])}
             <tr class="border-t border-line first:border-t-0">
               <th scope="row" class="px-3 py-2 text-left font-normal">
                 <span class="block truncate">#{channel.name}</span>
@@ -65,7 +68,7 @@
                   <label class="inline-grid size-10 cursor-pointer place-items-center rounded-md hover:bg-subtle has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:bg-transparent">
                     <span class="sr-only">#{channel.name} {column.label}</span>
                     <input type="checkbox" class="size-4 accent-[var(--site-accent)]"
-                      checked={Boolean(reason) || value[channel.id]?.[column.key] === true} disabled={Boolean(reason)}
+                      checked={on || value[channel.id]?.[column.key] === true} disabled={Boolean(reason)}
                       onchange={(event) => set(channel.id, column.key, event.currentTarget.checked)} />
                   </label>
                 </td>

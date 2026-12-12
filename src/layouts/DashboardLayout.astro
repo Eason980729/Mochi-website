@@ -18,14 +18,14 @@ interface Props {
   user?: SessionUser;
   /** Present on /dashboard/[guildId] pages: draws the guild sidebar. */
   context?: GuildContext;
-  owner?: boolean;
   /** Sidebar key of the current page, e.g. "overview", "permissions", "feature/welcome", "templates". */
   active?: string;
 }
 
 const { title, context, active } = Astro.props;
 const user = context?.user ?? Astro.props.user;
-const owner = context?.owner ?? Astro.props.owner ?? false;
+// Owner links are rendered only for the bot owner, as decided on the server (middleware → locals).
+const owner = Astro.locals.owner === true;
 const base = context ? `/dashboard/${context.guild.id}` : '';
 
 type NavItem = { key: string; label: string; href: string; icon?: Parameters<typeof Icon>[0]['name']; configured?: boolean | null; soon?: boolean };

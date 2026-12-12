@@ -150,7 +150,8 @@ Hero 以漸進增強方式處理：無 JavaScript 或使用 Reduced Motion 時�
 - **設定狀態**：沒有功能啟用開關。bot 回報各功能的設定事實，`src/lib/dashboard/status.ts` 判斷是否已設定，用於概要分頁、側邊欄的點與總覽。
 - **設定分頁**：表單由 manifest 的 `settings` 自動產生（`ModuleSettings.svelte`，共用欄位元件在 `src/components/dashboard/fields/`），經 `/api/guilds/:guildId/modules/:id` 儲存；`src/lib/dashboard/validate.ts` 依 manifest 驗證。
 - **互動元件**：Svelte island（`src/components/dashboard/islands/`，`client:only`），只透過 `/api/guilds/...` 寫入；網站伺服器會先驗證輸入與伺服器權限，再轉給 bot。
-- **本機開發**：複製 `.dev.vars.example` 為 `.dev.vars`。未設定 Discord 應用程式時，`npm run dev` 的登入頁會提供僅限本機的測試帳號登入。
+- **本機開發**：複製 `.dev.vars.example` 為 `.dev.vars`。未設定 Discord 應用程式時，`npm run dev` 的登入頁會提供僅限本機的測試帳號登入：「測試管理員」是 bot 擁有者（`.dev.vars` 的 `MOCK_OWNER_IDS` 填 `000000000000000001`），「非擁有者測試帳號」用來確認擁有者面板不會出現。
+- **擁有者面板**：是否為擁有者只由 middleware 在伺服器端向 bot 查詢（`locals.owner`）；非擁有者看不到入口，`/dashboard/owner/*` 與 `/api/owner/*` 一律回 404。
 
 ## Cloudflare Workers 部署
 

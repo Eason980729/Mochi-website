@@ -7,6 +7,12 @@ export const json = (data: unknown, status = 200) =>
 
 export const fail = (status: number, message: string, errors?: Record<string, string>) => json({ error: message, errors }, status);
 
+/**
+ * The one answer for an API path that does not exist, and for owner APIs called by anyone else:
+ * byte-for-byte the same, so owner routes cannot be told apart from missing ones.
+ */
+export const notFound = () => json({ error: 'Not found' }, 404);
+
 /** Same-origin JSON writes only: blocks cross-site form posts on top of the SameSite cookie. */
 export async function readJsonBody(context: APIContext): Promise<unknown | Response> {
   const origin = context.request.headers.get('origin');
