@@ -10,7 +10,7 @@ export type ModuleValues = Record<string, unknown>;
 export interface OptionSet {
   options: SettingOption[];
   /** Value to use when nothing is chosen yet, or when the parent setting changes. */
-  default?: string;
+  default?: string | null;
 }
 
 /**

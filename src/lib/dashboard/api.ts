@@ -1,6 +1,8 @@
 /** Helpers for the dashboard's JSON API routes (/api/guilds/...), called by the islands. */
 import type { APIContext } from 'astro';
-import { BotApiError, getBotApi } from './botApi';
+import { getBotApi } from './botApi';
+import { BOT_UNAVAILABLE, BotApiError, isBotUnavailable } from './botApiError';
+import { waitText } from './owner';
 
 export const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -30,27 +32,26 @@ export async function requireGuild(context: APIContext): Promise<{ userId: strin
   const user = context.locals.user;
   if (!user) return fail(401, '請重新登入。');
   const guildId = context.params.guildId ?? '';
-  const guilds = await getBotApi().getUserGuilds(user.id);
-  if (!guilds.some((guild) => guild.id === guildId)) return fail(404, '找不到這個伺服器，或你沒有權限。');
-  return { userId: user.id, guildId };
+  try {
+    const guilds = await getBotApi().getUserGuilds(user.id);
+    if (!guilds.some((guild) => guild.id === guildId)) return fail(404, '找不到這個伺服器，或你沒有權限。');
+    return { userId: user.id, guildId };
+  } catch (error) {
+    return botError(error);
+  }
 }
 
-const waitText = (seconds: number) => {
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.ceil(seconds % 60);
-  return minutes ? `${minutes} 分${rest ? ` ${rest} 秒` : '鐘'}` : `${rest} 秒`;
-};
-
 export function botError(error: unknown) {
+  if (isBotUnavailable(error)) return fail(503, BOT_UNAVAILABLE);
   if (error instanceof BotApiError) {
-    // Discord rate limit (e.g. renaming a channel): say how long to wait.
-    if (error.status === 429) {
-      const wait = error.retryAfter ? `請在 ${waitText(error.retryAfter)}後再試。` : '請稍後再試。';
-      return json({ error: `${error.reason ?? 'Discord 暫時限制了這個操作。'}${wait}`, retryAfter: error.retryAfter ?? null }, 429);
+    if (error.status === 409 || error.status === 429) {
+      const retryAfter = error.retryAfter ?? null;
+      const reason = error.reason ?? (error.status === 429 ? 'Discord 暫時限制了這個操作。' : '目前無法執行這個操作。');
+      const wait = retryAfter === null ? (error.status === 429 ? '請稍後再試。' : '') : `請在 ${waitText(retryAfter)}後再試。`;
+      return json({ error: `${reason}${wait ? ` ${wait}` : ''}`, retryAfter, savedScope: error.savedScope }, error.status);
     }
     // The bot refused with its command's own explanation (e.g. "這個場次已經不是進行中。").
     if (error.reason && error.status && error.status < 500) return fail(error.status === 403 ? 403 : error.status === 404 ? 404 : 400, error.reason);
-    if (error.reason && error.status === 503) return fail(503, error.reason);
     if (error.status === 403) return fail(403, '你沒有權限變更這項設定。');
     if (error.status === 404) return fail(404, '找不到這個項目。');
     if (error.status === 400 || error.status === 422) return fail(400, 'Mochi 拒絕了這個設定，請檢查內容。');

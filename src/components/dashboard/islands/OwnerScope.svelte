@@ -79,9 +79,13 @@
     busy = true; confirmError = null;
     const response = await sendJson<ScopeResult>('PUT', `${api}/${target.identifier}`, { action: confirm.action, guildIds: confirm.guildIds });
     busy = false;
-    if (!response.ok) { confirmError = Object.values(response.errors)[0] ?? response.message; return; }
+    const data = response.ok ? response.data : response.savedScope;
+    if (!response.ok && !data) {
+      confirmError = Object.values(response.errors)[0] ?? response.message;
+      return;
+    }
+    if (!data) return;
     confirm = null;
-    const data = response.data;
     overview.targets = overview.targets.map((item) => (item.identifier === data.target.identifier ? data.target : item));
     draft = [...data.target.guildIds];
     const bound = data.target.guildIds.length ? data.target.guildIds.map(label).join('、') : '尚未綁定';
@@ -89,7 +93,10 @@
     const sync = data.sync;
     const lines = [`已設定 ${target.displayName}：${bound}`];
     let kind: 'success' | 'warning' | 'error' = 'success';
-    if (sync?.rateLimited) {
+    if (!response.ok) {
+      kind = 'error';
+      lines.push(response.message);
+    } else if (sync?.rateLimited) {
       kind = 'error';
       lines.push(`設定已寫入，但 Discord 限制了斜線指令的同步次數，指令清單還沒更新。${sync.retryAfter ? `請在 ${waitText(sync.retryAfter)}後` : '請稍後'}按「重新同步」，或重啟 bot。`);
     } else if (sync?.error) {
@@ -145,7 +152,7 @@
                     <li><label class="flex min-h-10 items-center gap-2 rounded-md px-2 hover:bg-subtle">
                       <input type={custom ? 'radio' : 'checkbox'} name={`scope-${target.identifier}`} checked={draft.includes(guild.id)}
                         onchange={(event) => toggle(target, guild.id, event.currentTarget.checked)} />
-                      <span>{guild.name}</span><span class="text-xs text-label">{guild.memberCount} 人・{guild.id}</span>
+                      <span>{guild.name}</span><span class="text-xs text-label">{guild.memberCount === null ? '人數未知' : `${guild.memberCount} 人`}・{guild.id}</span>
                     </label></li>
                   {/each}
                   {#each target.guildIds.filter((id) => !guildName(id)) as id (id)}

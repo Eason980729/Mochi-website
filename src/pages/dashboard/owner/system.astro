@@ -3,6 +3,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 import OwnerHeader from '../../../components/dashboard/OwnerHeader.astro';
 import OwnerSystem from '../../../components/dashboard/islands/OwnerSystem.svelte';
 import { BotApiError, getBotApi } from '../../../lib/dashboard/botApi';
+import { isBotUnavailable } from '../../../lib/dashboard/botApiError';
 import { NOT_FOUND } from '../../../lib/dashboard/context';
 import type { AuthSnapshot, PanelState, SystemSnapshot } from '../../../lib/dashboard/owner';
 
@@ -19,6 +20,9 @@ const [snapshot, panel, auth] = await Promise.allSettled([
   api.owner<PanelState>(user.id, 'GET', '/system/panel'),
   api.owner<AuthSnapshot>(user.id, 'GET', '/manufacture/auth'),
 ]);
+for (const result of [snapshot, panel, auth]) {
+  if (result.status === 'rejected' && isBotUnavailable(result.reason)) throw result.reason;
+}
 ---
 <DashboardLayout title="系統・擁有者面板" user={user}>
   <OwnerHeader label="SYSTEM" title="系統" description="Mochi 主機、程序與 Docker 的監控數據，固定監控面板，以及製造 API 的憑證狀態。" />

@@ -66,7 +66,7 @@ export function mockTicketV1(guildId: string, actorName: string, route: string, 
       const items = tickets
         .filter((ticket) => !status || ticket.status === status)
         .filter((ticket) => !q || ticket.number === number || ticket.ownerId === q
-          || (ticket.ownerName ?? '').toLowerCase().includes(q) || ticket.requirement.toLowerCase().includes(q))
+          || (ticket.ownerName ?? '').toLowerCase().includes(q) || (ticket.requirement ?? '').toLowerCase().includes(q))
         .sort((a, b) => b.number - a.number);
       return paginate(items, query);
     }
@@ -108,7 +108,6 @@ export function mockTicketV1Csv(guildId: string, raw: string) {
 }
 
 function paginate<T>(items: T[], query: URLSearchParams): Page<T> {
-  const pages = Math.max(1, Math.ceil(items.length / TICKET_PAGE_SIZE));
-  const page = Math.min(Math.max(1, Number(query.get('page')) || 1), pages);
+  const page = Math.max(1, Number(query.get('page')) || 1);
   return { items: items.slice((page - 1) * TICKET_PAGE_SIZE, page * TICKET_PAGE_SIZE), total: items.length, page, pageSize: TICKET_PAGE_SIZE };
 }

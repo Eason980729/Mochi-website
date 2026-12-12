@@ -15,7 +15,7 @@ const refuse = (reason: string, status = 400) => new BotApiError(reason, status,
 const GUILD = '100000000000000001';
 const ORDER_CHANNEL = '300000000000000012';
 const OLD_CHANNEL = '300000000000000011';
-const ACTIVITY_PAGE = 10;
+const ACTIVITY_PAGE = 20;
 /** How long a mock history import takes. */
 const IMPORT_MS = 8000;
 
@@ -126,8 +126,7 @@ function findCustomer(data: Store, raw: string) {
   return row;
 }
 function paginate<T>(items: T[], query: URLSearchParams, size: number): Page<T> {
-  const pages = Math.max(1, Math.ceil(items.length / size));
-  const page = Math.min(Math.max(1, Number(query.get('page')) || 1), pages);
+  const page = Math.max(1, Number(query.get('page')) || 1);
   return { items: items.slice((page - 1) * size, page * size), total: items.length, page, pageSize: size };
 }
 
@@ -324,7 +323,7 @@ export function mockCustomer(guildId: string, actorName: string, route: string, 
     }
     case 'POST /customer/messages/:/retry': { // /customer retry
       if (!data.orderChannelId) throw refuse('請先確認 `/customer channel` 設定。', 409);
-      if (parts[2] === '820000000000000999') return { ignored: true, status: null, reason: null } satisfies RetryResult;
+      if (parts[2] === '820000000000000999') return { ignored: true, status: null, reason: '這則訊息不像派單明細，未建立新資料。' } satisfies RetryResult;
       const order = data.orders.find((item) => item.messageId === parts[2] && item.channelId === data.orderChannelId);
       if (!order) throw refuse('訊息已刪除或機器人無權讀取。', 404);
       // The mock re-parses the first error successfully; the others keep their problem.
@@ -339,14 +338,14 @@ export function mockCustomer(guildId: string, actorName: string, route: string, 
       return jobState(data);
     case 'GET /customer/import/:': {
       const job = jobState(data);
-      if (!job || job.id !== Number(parts[2])) throw refuse('找不到這次匯入。', 404);
+      if (!job || job.id !== parts[2]) throw refuse('找不到這次匯入。', 404);
       return job;
     }
     case 'POST /customer/import': { // /customer import-history, run as a job (spec §9)
       const running = jobState(data);
       if (running?.status === 'running') throw new BotApiError('import running', 409, '已經有一個歷史匯入正在進行，完成後才能再開始。');
       data.job = {
-        id: nextId++, channelId: String(body.channelId), dryRun: body.dryRun === true, status: 'running', startedAt: new Date().toISOString(),
+        id: crypto.randomUUID().replaceAll('-', ''), channelId: String(body.channelId), dryRun: body.dryRun === true, status: 'running', startedAt: new Date().toISOString(),
         startedMs: Date.now(), finishedAt: null, messagesScanned: 0, candidateMessages: 0, summary: null, error: null,
       };
       return jobState(data);

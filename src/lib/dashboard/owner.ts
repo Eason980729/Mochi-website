@@ -26,7 +26,7 @@ export interface ScopeTarget {
 export interface BotGuild {
   id: string;
   name: string;
-  memberCount: number;
+  memberCount: number | null;
 }
 export interface ScopeOverview {
   targets: ScopeTarget[];
@@ -79,11 +79,12 @@ export interface SystemSnapshot {
 }
 /** "3 分 20 秒" for a Discord retry_after. */
 export function waitText(seconds: number) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const rest = Math.ceil(seconds % 60);
-  if (hours) return `${hours} 小時${minutes ? ` ${minutes} 分` : ''}`;
-  return minutes ? `${minutes} 分${rest ? ` ${rest} 秒` : '鐘'}` : `${rest} 秒`;
+  const total = Math.ceil(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  if (!hours) return minutes ? `${minutes} 分${rest ? ` ${rest} 秒` : '鐘'}` : `${rest} 秒`;
+  return [`${hours} 小時`, minutes && `${minutes} 分`, rest && `${rest} 秒`].filter(Boolean).join(' ');
 }
 /** formatting.py numeric() */
 export const numeric = (value: number | null | undefined, suffix = '', precision = 1) =>
@@ -149,8 +150,8 @@ export interface AuthSnapshot {
   lastResult: AuthStatus | null;
   lastCheckedAt: string | null;
   lastSuccessAt: string | null;
-  /** "authenticated" or null (source_labels: 登入 API / 尚無成功來源). */
-  source: 'authenticated' | null;
+  /** RecommendationSource from the bot, or null when there is no successful source. */
+  source: 'AUTHENTICATED' | null;
   configuration: { error: boolean; usingRetained: boolean; revoked: boolean; sourceFormat: string | null; legacyConversionFailed: boolean };
   /** True when this answer came from check_now (已完成主動驗證). */
   checkedNow: boolean;

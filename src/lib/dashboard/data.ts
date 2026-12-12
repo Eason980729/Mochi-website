@@ -40,9 +40,9 @@ export interface LiveStreamer {
   name: string;
   url: string;
   isLive: boolean;
-  lastTitle: string;
-  lastLiveUrl: string;
-  lastError: string;
+  lastTitle: string | null;
+  lastLiveUrl: string | null;
+  lastError: string | null;
   lastCheckedAt: string | null;
 }
 
@@ -63,6 +63,7 @@ export const LOTTERY_POOL_NAME_MAX = 80;
 export const LOTTERY_PRIZE_NAME_MAX = 120;
 /** The prize modal's weight box takes at most 4 digits, at least 1. */
 export const LOTTERY_WEIGHT_MAX = 9999;
+export const LOTTERY_RECORD_PAGE_SIZE = 25;
 
 export interface LotteryPrize {
   id: number;
@@ -117,7 +118,7 @@ export interface WeaponCode {
   modeName: string;
   code: string;
   fullCode: string;
-  description: string;
+  description: string | null;
   createdAt: string;
 }
 
@@ -128,7 +129,7 @@ export interface Page<T> {
   pageSize: number;
 }
 
-export const WEAPON_PAGE_SIZE = 20;
+export const WEAPON_PAGE_SIZE = 25;
 
 // ---- Discord ------------------------------------------------------------------------------------
 /** Discord allows a channel to be renamed about twice per 10 minutes. */
@@ -142,7 +143,7 @@ export interface RenameResult<T> {
 
 // ---- ticket (v1, /ticket) — independent of ticket-v2 --------------------------------------------
 export type TicketStatus = 'open' | 'closed';
-export const TICKET_PAGE_SIZE = 20;
+export const TICKET_PAGE_SIZE = 25;
 export interface TicketV1 {
   /** /ticket's own numbering (ticket_counters), unrelated to ticket-v2's. */
   number: number;
@@ -153,7 +154,7 @@ export interface TicketV1 {
   /** Display name, or null when the member has left. */
   ownerName: string | null;
   /** 「客服需求」 from the opening form (tickets.ticket_requirement). */
-  requirement: string;
+  requirement: string | null;
   status: TicketStatus;
   createdAt: string;
   closedAt: string | null;
@@ -229,7 +230,7 @@ export const formatMoney = (amount: number) => `$${amount.toLocaleString('en-US'
 export const CUSTOMER_AMOUNT_MAX = Number.MAX_SAFE_INTEGER;
 export const CUSTOMER_REASON_MAX = 500;
 export const CUSTOMER_ALIAS_MAX = 200;
-export const CUSTOMER_PAGE_SIZE = 20;
+export const CUSTOMER_PAGE_SIZE = 25;
 /** services/customer_stats/vip.py VIP_TIERS (fixed in the bot). */
 export const VIP_TIERS = [
   { minimum: 5_000, name: 'VIP 1' }, { minimum: 15_000, name: 'VIP 2' }, { minimum: 30_000, name: 'VIP 3' },
@@ -279,7 +280,7 @@ export interface CustomerActivity {
   operation?: AdjustmentOperation;
   operationAmount?: number;
   balanceAfter?: number;
-  actorName?: string;
+  actorName?: string | null;
   reason?: string | null;
 }
 export interface AdjustmentResult {
@@ -354,7 +355,7 @@ export const IMPORT_SUMMARY_FIELDS: [label: string, key: keyof ImportSummary, mo
 ];
 /** A history import running in the bot (spec §9: it runs as a job and reports progress). */
 export interface ImportJob {
-  id: number;
+  id: string;
   channelId: string;
   dryRun: boolean;
   status: 'running' | 'done' | 'failed';

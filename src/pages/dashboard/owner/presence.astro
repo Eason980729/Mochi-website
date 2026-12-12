@@ -3,6 +3,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 import OwnerHeader from '../../../components/dashboard/OwnerHeader.astro';
 import OwnerPresence from '../../../components/dashboard/islands/OwnerPresence.svelte';
 import { getBotApi } from '../../../lib/dashboard/botApi';
+import { isBotUnavailable } from '../../../lib/dashboard/botApiError';
 import { NOT_FOUND } from '../../../lib/dashboard/context';
 import type { PanelState, PresenceState } from '../../../lib/dashboard/owner';
 
@@ -19,6 +20,7 @@ try {
     getBotApi().owner<PanelState>(user.id, 'GET', '/presence/panel'),
   ]);
 } catch (cause) {
+  if (isBotUnavailable(cause)) throw cause;
   console.error('Owner presence failed', cause);
 }
 ---

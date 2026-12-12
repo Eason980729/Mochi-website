@@ -5,7 +5,7 @@
 import type { Channel, Role } from './botApi';
 import type { GuildSettings } from './general';
 import type { Feature, Setting } from './manifest';
-import { normalizeMatrix, optionSetFor, TEXT_CHANNEL_TYPES, type MatrixValue, type ModuleOptions, type ModuleValues } from './settings';
+import { optionSetFor, TEXT_CHANNEL_TYPES, type MatrixValue, type ModuleOptions, type ModuleValues } from './settings';
 
 export type ValidationResult =
   | { ok: true; patch: Partial<GuildSettings> }
@@ -138,16 +138,21 @@ function checkValue(
           if (!columns.some((item) => item.key === column) || typeof checked !== 'boolean') return { error: '資料格式不正確。' };
         }
       }
-      const next = normalizeMatrix(rows as MatrixValue, columns);
+      const current = (context.current[setting.key] as MatrixValue | null) ?? {};
+      const changes: MatrixValue = {};
+      for (const [id, row] of Object.entries(rows as MatrixValue)) {
+        const changed = Object.entries(row).filter(([column, checked]) => checked !== (current[id]?.[column] ?? false));
+        if (changed.length) changes[id] = Object.fromEntries(changed);
+      }
       // Rows of channels blocked before and after this save: the command would be refused in them.
       if (setting.lockedBy) {
         const before = new Set((context.current[setting.lockedBy] as string[] | null) ?? []);
         const after = new Set((values[setting.lockedBy] as string[] | null) ?? []);
-        const old = normalizeMatrix((context.current[setting.key] as MatrixValue | null) ?? {}, columns);
-        const changed = [...before].filter((id) => after.has(id) && JSON.stringify(old[id] ?? null) !== JSON.stringify(next[id] ?? null));
-        if (changed.length) return { error: '隔離頻道的共同知識庫設定無法變更；請先解除隔離。' };
+        if (Object.keys(changes).some((id) => before.has(id) && after.has(id))) {
+          return { error: '隔離頻道的共同知識庫設定無法變更；請先解除隔離。' };
+        }
       }
-      return { value: next };
+      return { value: changes };
     }
     default:
       return { error: '這個項目目前無法從後台設定。' };

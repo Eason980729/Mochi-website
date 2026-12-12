@@ -145,7 +145,7 @@ Hero 以漸進增強方式處理：無 JavaScript 或使用 Reduced Motion 時�
 後台位於 `src/pages/dashboard/`，使用自己的 `DashboardLayout` 與 Tailwind，不使用 Starlight 版型；登入與 API 路由在 `src/pages/api/`。
 
 - **登入**：Discord OAuth2（`identify guilds`），以 HMAC 簽章的 HttpOnly Cookie 保存登入狀態，不保存 Discord access token。
-- **資料**：頁面只透過 `src/lib/dashboard/botApi.ts` 取得資料。`BOT_API_MODE=mock` 使用假資料，`http` 會經 Cloudflare Access 呼叫 bot API（尚未實作）。
+- **資料**：頁面只透過 `src/lib/dashboard/botApi.ts` 取得資料。`BOT_API_MODE=mock` 使用假資料，`BOT_API_MODE=http` 由網站的 Cloudflare Worker 經 Access 呼叫 bot API。
 - **功能清單**：`src/data/features.json`，bot 端之後也讀取同一份；側邊欄與功能分頁由它和各伺服器的綁定資料產生。
 - **設定狀態**：沒有功能啟用開關。bot 回報各功能的設定事實，`src/lib/dashboard/status.ts` 判斷是否已設定，用於概要分頁、側邊欄的點與總覽。
 - **設定分頁**：表單由 manifest 的 `settings` 自動產生（`ModuleSettings.svelte`，共用欄位元件在 `src/components/dashboard/fields/`），經 `/api/guilds/:guildId/modules/:id` 儲存；`src/lib/dashboard/validate.ts` 依 manifest 驗證。
@@ -153,6 +153,8 @@ Hero 以漸進增強方式處理：無 JavaScript 或使用 Reduced Motion 時�
 - **互動元件**：Svelte island（`src/components/dashboard/islands/`，`client:only`），只透過 `/api/guilds/...` 寫入；網站伺服器會先驗證輸入與伺服器權限，再轉給 bot。
 - **本機開發**：複製 `.dev.vars.example` 為 `.dev.vars`。未設定 Discord 應用程式時，`npm run dev` 的登入頁會提供僅限本機的測試帳號登入：「測試管理員」是 bot 擁有者（`.dev.vars` 的 `MOCK_OWNER_IDS` 填 `000000000000000001`），「非擁有者測試帳號」用來確認擁有者面板不會出現。
 - **擁有者面板**：是否為擁有者只由 middleware 在伺服器端向 bot 查詢（`locals.owner`）；非擁有者看不到入口，`/dashboard/owner/*` 與 `/api/owner/*` 一律回 404。
+
+在 Worker 的執行期以 Secret 設定 `BOT_API_MODE=http`、`BOT_API_URL`（HTTPS，指向 bot API 的根路徑）、`CF_ACCESS_CLIENT_ID`、`CF_ACCESS_CLIENT_SECRET` 和 `BOT_API_SECRET`。Access service token 必須獲准存取 API，`BOT_API_SECRET` 必須與 bot 端一致。本機也可在 `.dev.vars` 設定同樣的名稱。
 
 ## Cloudflare Workers 部署
 
@@ -165,7 +167,7 @@ Astro 的 Cloudflare adapter 已不支援 Cloudflare Pages，因此網站改以 
 | Node.js | `24` |
 | 正式網域 | `mochi.eason729.com` |
 
-Worker 需要的環境變數（在 Cloudflare 後台設為 Secret，不寫入 Repository）：`DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`SESSION_SECRET`（32 字元以上的隨機字串）；接上 bot API 後再加上 `BOT_API_URL`、`CF_ACCESS_CLIENT_ID`、`CF_ACCESS_CLIENT_SECRET`。Discord 應用程式的 OAuth2 Redirect 需加入 `https://mochi.eason729.com/api/auth/callback`。Production 與 Preview 的環境變數及權限應分開檢查，Preview 不應取得不必要的正式憑證。
+Worker 需要的環境變數（在 Cloudflare 後台設為 Secret，不寫入 Repository）：`DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`SESSION_SECRET`（32 字元以上的隨機字串）。Bot API 的執行期設定見上節。Discord 應用程式的 OAuth2 Redirect 需加入 `https://mochi.eason729.com/api/auth/callback`。Production 與 Preview 的環境變數及權限應分開檢查，Preview 不應取得不必要的正式憑證。
 
 `astro.config.mjs` 從 `src/data/site.ts` 取得 `https://mochi.eason729.com`，搭配 `trailingSlash: 'never'`。靜態頁面在建置時以 Node 預先產生（Starlight 的 Markdown 引擎無法在 workerd 中執行）。
 

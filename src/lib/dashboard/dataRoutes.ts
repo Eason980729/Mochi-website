@@ -214,7 +214,7 @@ export const operations: DataOperation[] = [
   { feature: 'customer', method: 'GET', pattern: /^\/customer\/errors$/, command: '/customer errors（列出全部）', query: ['page'] },
   { feature: 'customer', method: 'POST', pattern: new RegExp(`^/customer/messages/${ID}/retry$`), command: '/customer retry' },
   { feature: 'customer', method: 'GET', pattern: /^\/customer\/import$/, command: '/customer import-history（目前的匯入）' },
-  { feature: 'customer', method: 'GET', pattern: new RegExp(`^/customer/import/${ID}$`), command: '/customer import-history（進度）' },
+  { feature: 'customer', method: 'GET', pattern: /^\/customer\/import\/[0-9a-f]{32}$/, command: '/customer import-history（進度）' },
   {
     feature: 'customer', method: 'POST', pattern: /^\/customer\/import$/, command: '/customer import-history', needsChannels: true,
     validate: (body, { channels }) => check([
@@ -244,7 +244,7 @@ export function cleanQuery(operation: DataOperation, search: URLSearchParams) {
   for (const key of operation.query ?? []) {
     const value = search.get(key)?.trim();
     if (!value) continue;
-    if (key === 'page' && /^\d{1,5}$/.test(value)) query.set(key, value);
+    if (key === 'page' && /^\d{1,5}$/.test(value) && Number(value) > 0) query.set(key, value);
     if (key === 'q') query.set(key, value.slice(0, 50));
     if (key === 'type' && WEAPON_TYPES.includes(value as never)) query.set(key, value);
     if (key === 'status' && (value === 'open' || value === 'closed')) query.set(key, value);

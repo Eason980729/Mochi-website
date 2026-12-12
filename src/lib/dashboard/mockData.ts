@@ -7,7 +7,7 @@ import { BotApiError } from './botApiError';
 import type {
   LiveData, LiveStreamer, LotteryData, LotteryPool, LotteryRecord, LotterySession, Page, ReactionPanel, WeaponCode,
 } from './data';
-import { REACTION_MAX_MAPPINGS, WEAPON_PAGE_SIZE } from './data';
+import { LOTTERY_RECORD_PAGE_SIZE, REACTION_MAX_MAPPINGS, WEAPON_PAGE_SIZE } from './data';
 import { mockTicketV1, mockTicketV1Csv } from './mockTicketV1';
 import { mockTicketV2, mockTicketV2Csv, mockTicketV2Facts } from './mockTicketV2';
 import { mockCustomer } from './mockCustomer';
@@ -121,9 +121,9 @@ type Body = Record<string, unknown>;
 
 const routeOf = (method: string, path: string) => {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
-  // Paths are /feature/collection/:id/sub-collection-or-action/:id: segment 2 is an ID when it is
-  // a number (/customer/links/refresh is an action), segment 4 always is (it can be an emoji).
-  return { parts, route: `${method} /${parts.map((part, index) => ((index === 2 && /^\d+$/.test(part)) || index === 4 ? ':' : part)).join('/')}` };
+  // Most record IDs are numeric. Customer import jobs use a UUID; reaction mappings use an emoji.
+  const ids = parts[0] === 'customer' && parts[1] === 'import' ? /^[0-9a-f]{32}$/ : /^\d+$/;
+  return { parts, route: `${method} /${parts.map((part, index) => ((index === 2 && ids.test(part)) || index === 4 ? ':' : part)).join('/')}` };
 };
 
 /** `actorName` is who did it, for "closed by" fields. */
@@ -232,7 +232,7 @@ export function mockData(guildId: string, method: string, path: string, body: Bo
       const id = Number(parts[2]);
       if (!data.lottery.sessions.some((session) => session.id === id)) throw notFound('找不到場次。');
       const all = data.lottery.records.filter((record) => record.sessionId === id).sort((a, b) => b.id - a.id).map(({ sessionId: _s, ...record }) => record);
-      return paginate(all, query, 20);
+      return paginate(all, query, LOTTERY_RECORD_PAGE_SIZE);
     }
     case 'POST /lottery/sessions/:/stop': { // /lottery stop
       const session = data.lottery.sessions.find((item) => item.id === Number(parts[2]));
@@ -265,7 +265,6 @@ export function mockDataFile(guildId: string, path: string) {
 }
 
 function paginate<T>(items: T[], query: URLSearchParams, pageSize: number): Page<T> {
-  const pages = Math.max(1, Math.ceil(items.length / pageSize));
-  const page = Math.min(Math.max(1, Number(query.get('page')) || 1), pages);
+  const page = Math.max(1, Number(query.get('page')) || 1);
   return { items: items.slice((page - 1) * pageSize, page * pageSize), total: items.length, page, pageSize };
 }

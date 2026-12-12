@@ -5,6 +5,13 @@ DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
 # At least 32 random characters, e.g. `openssl rand -base64 32`.
 SESSION_SECRET=
+# mock uses local fixtures; http connects to the bot through Cloudflare Access.
 BOT_API_MODE=mock
+# Only required in http mode. Use the bot API's HTTPS URL and the Access service token.
+BOT_API_URL=
+CF_ACCESS_CLIENT_ID=
+CF_ACCESS_CLIENT_SECRET=
+# Same value as BOT_API_SECRET on the bot.
+BOT_API_SECRET=
 # Mock mode only: your Discord user ID, to see the owner panel entry.
 MOCK_OWNER_IDS=

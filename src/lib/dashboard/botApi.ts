@@ -1,16 +1,17 @@
 /**
  * Dashboard data access. Pages only talk to the bot through this interface, so swapping the
- * mock for the real bot API later changes no page. Server-side only: the browser never calls
+ * mock for the real bot API changes no page. Server-side only: the browser never calls
  * the bot. Every call carries the signed-in Discord user ID; the bot has the final say on access.
  */
-import { BOT_API_MODE, BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, MOCK_OWNER_IDS } from 'astro:env/server';
-import { BotApiError } from './botApiError';
+import { BOT_API_MODE, BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, BOT_API_SECRET, MOCK_OWNER_IDS } from 'astro:env/server';
+import { HttpBotApi } from './httpBotApi';
+import { BOT_UNAVAILABLE, BotApiError } from './botApiError';
 import { features, getFeature } from './manifest';
 import { mockData, mockDataFacts, mockDataFile, mockSetLiveChannel } from './mockData';
 import { mockSetCustomerChannel } from './mockCustomer';
 import { mockOwner, type ScopeHost } from './mockOwner';
 import { defaultSettings, type GuildSettings } from './general';
-import type { ModuleOptions, ModuleValues } from './settings';
+import { TEXT_CHANNEL_TYPES, type MatrixValue, type ModuleOptions, type ModuleValues } from './settings';
 import type { FeatureId, FeatureStates, GuildFeature } from './status';
 
 export type { GuildFeature, GuildSettings, ModuleOptions, ModuleValues };
@@ -62,7 +63,7 @@ export interface DataFile {
 export interface BotApi {
   /** GET /users/:userId/guilds: guilds the bot is in where this user may open the dashboard. */
   getUserGuilds(userId: string): Promise<Guild[]>;
-  /** GET /users/:userId/access (proposed addition to the contract draft). */
+  /** GET /users/:userId/access. */
   getUserAccess(userId: string): Promise<UserAccess>;
   /** GET /guilds/:guildId/features: features this guild may use (Global + bound), each with its setup state. */
   getGuildFeatures(userId: string, guildId: string): Promise<GuildFeature[]>;
@@ -95,7 +96,7 @@ export interface BotApi {
 export { BotApiError };
 
 // ---------------------------------------------------------------------------------------------
-// Mock: fake data for building the dashboard before the bot API exists. Changes are kept in
+// Mock: fake data for local dashboard development. Changes are kept in
 // memory only: they last while the dev server (or one Worker instance) runs.
 
 interface MockGuild extends Guild {
@@ -180,9 +181,9 @@ const mockRoles = (guildId: string): Role[] => [
 
 /** Stand-in for the bot's chat model list (data/ai_models.json): each model has its own reasoning choices. */
 const mockModels = [
-  { key: 'mochi-fast', name: 'Mochi 快速', speed: '快', reasoning: { default: 'off', options: [{ value: 'off', label: '關閉思考' }, { value: 'on', label: '開啟思考' }] } },
-  { key: 'mochi-standard', name: 'Mochi 標準', speed: '中等', reasoning: { default: 'medium', options: [{ value: 'low', label: '推理強度：低' }, { value: 'medium', label: '推理強度：中' }, { value: 'high', label: '推理強度：高' }] } },
-  { key: 'mochi-deep', name: 'Mochi 深度', speed: '慢', reasoning: { default: 'on', options: [{ value: 'on', label: '一律思考' }] } },
+  { key: 'mochi-fast', name: 'Mochi 快速', reasoning: { default: 'off', options: [{ value: 'off', label: '關閉思考' }, { value: 'on', label: '開啟思考' }] } },
+  { key: 'mochi-standard', name: 'Mochi 標準', reasoning: { default: 'medium', options: [{ value: 'low', label: '推理強度：低' }, { value: 'medium', label: '推理強度：中' }, { value: 'high', label: '推理強度：高' }] } },
+  { key: 'mochi-deep', name: 'Mochi 深度', reasoning: { default: 'on', options: [{ value: 'on', label: '一律思考' }] } },
 ];
 
 /** What the bot reports for a feature nobody has set up yet. */
@@ -249,16 +250,26 @@ export class MockBotApi implements BotApi {
     const id = featureId as FeatureId;
     const feature = getFeature(id);
     if (!feature?.settings) throw new BotApiError('Feature has no settings', 404);
-    guild.modules[id] = { ...guild.modules[id], ...structuredClone(patch) };
+    const previous = guild.modules[id];
+    const updated = { ...previous, ...structuredClone(patch) };
+    if (id === 'ai' && patch.sharedMemory) {
+      const stored = { ...(previous?.sharedMemory as MatrixValue | undefined) };
+      for (const [channelId, row] of Object.entries(patch.sharedMemory as MatrixValue)) {
+        stored[channelId] = { ...stored[channelId], ...row };
+      }
+      updated.sharedMemory = stored;
+    }
+    guild.modules[id] = updated;
     return this.moduleValues(guild, id);
   }
 
   async getModuleOptions(_userId: string, guildId: string, featureId: string): Promise<ModuleOptions> {
-    this.guild(guildId);
+    const guild = this.guild(guildId);
     if (featureId === 'ai') {
+      const current = mockModels.find((model) => model.key === this.moduleValues(guild, 'ai').modelKey) ?? mockModels[1];
       return {
-        modelKey: { default: mockModels[1].key, options: mockModels.map((model) => ({ value: model.key, label: model.name, description: `速度：${model.speed}` })) },
-        thinkingMode: { options: [], byParent: Object.fromEntries(mockModels.map((model) => [model.key, model.reasoning])) },
+        modelKey: { default: mockModels[1].key, options: mockModels.map((model) => ({ value: model.key, label: model.name })) },
+        thinkingMode: { ...current.reasoning, byParent: Object.fromEntries(mockModels.map((model) => [model.key, model.reasoning])) },
       };
     }
     return {};
@@ -313,6 +324,13 @@ export class MockBotApi implements BotApi {
       const model = mockModels.find((item) => item.key === values.modelKey) ?? mockModels[1];
       values.modelKey = model.key;
       values.thinkingMode ??= model.reasoning.default;
+      const stored = values.sharedMemory as MatrixValue;
+      const natural = new Set(values.naturalChannelIds as string[]);
+      values.sharedMemory = Object.fromEntries(mockChannels.filter((channel) => TEXT_CHANNEL_TYPES.includes(channel.type))
+        .map(({ id }) => [id, {
+          collect: natural.has(id) || (stored[id]?.collect ?? false),
+          use: natural.has(id) || (stored[id]?.use ?? false),
+        }]));
     }
     return values;
   }
@@ -346,112 +364,17 @@ export class MockBotApi implements BotApi {
   }
 }
 
-// ---------------------------------------------------------------------------------------------
-// HTTP: the real bot API behind Cloudflare Tunnel + Access. Shell only until the bot side exists;
-// response shapes follow the contract draft and must be checked against the real API.
-
-export class HttpBotApi implements BotApi {
-  constructor(
-    private readonly baseUrl: string,
-    private readonly accessId: string,
-    private readonly accessSecret: string,
-  ) {}
-
-  getUserGuilds(userId: string) {
-    return this.request<Guild[]>(userId, `/users/${userId}/guilds`);
-  }
-
-  getUserAccess(userId: string) {
-    return this.request<UserAccess>(userId, `/users/${userId}/access`);
-  }
-
-  getGuildFeatures(userId: string, guildId: string) {
-    return this.request<GuildFeature[]>(userId, `/guilds/${guildId}/features`);
-  }
-
-  getGuildSettings(userId: string, guildId: string) {
-    return this.request<GuildSettings>(userId, `/guilds/${guildId}/settings`);
-  }
-
-  updateGuildSettings(userId: string, guildId: string, patch: Partial<GuildSettings>) {
-    return this.request<GuildSettings>(userId, `/guilds/${guildId}/settings`, {
-      method: 'PATCH', body: JSON.stringify(patch),
-    });
-  }
-
-  getModuleSettings(userId: string, guildId: string, featureId: string) {
-    return this.request<ModuleValues>(userId, `/guilds/${guildId}/modules/${featureId}`);
-  }
-
-  updateModuleSettings(userId: string, guildId: string, featureId: string, patch: ModuleValues) {
-    return this.request<ModuleValues>(userId, `/guilds/${guildId}/modules/${featureId}`, {
-      method: 'PATCH', body: JSON.stringify(patch),
-    });
-  }
-
-  getModuleOptions(userId: string, guildId: string, featureId: string) {
-    return this.request<ModuleOptions>(userId, `/guilds/${guildId}/modules/${featureId}/options`);
-  }
-
-  owner<T>(userId: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
-    return this.request<T>(userId, `/owner${path}`, method === 'GET' ? {} : { method, body: JSON.stringify(body ?? {}) });
-  }
-
-  async dataFile(userId: string, guildId: string, path: string) {
-    const response = await this.send(userId, `/guilds/${guildId}${path}`, {});
-    const disposition = response.headers.get('content-disposition') ?? '';
-    const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? path.split('/').slice(-2).join('-');
-    return { filename, type: response.headers.get('content-type') ?? 'application/octet-stream', body: await response.arrayBuffer() };
-  }
-
-  data<T>(userId: string, guildId: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: URLSearchParams) {
-    const search = query?.size ? `?${query}` : '';
-    return this.request<T>(userId, `/guilds/${guildId}${path}${search}`, method === 'GET' ? {} : { method, body: JSON.stringify(body ?? {}) });
-  }
-
-  getChannels(userId: string, guildId: string) {
-    return this.request<Channel[]>(userId, `/guilds/${guildId}/channels`);
-  }
-
-  getRoles(userId: string, guildId: string) {
-    return this.request<Role[]>(userId, `/guilds/${guildId}/roles`);
-  }
-
-  private async request<T>(userId: string, path: string, init: RequestInit = {}): Promise<T> {
-    return (await this.send(userId, path, init)).json() as Promise<T>;
-  }
-
-  private async send(userId: string, path: string, init: RequestInit): Promise<Response> {
-    const response = await fetch(new URL(path, this.baseUrl), {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-User-Id': userId,
-        'CF-Access-Client-Id': this.accessId,
-        'CF-Access-Client-Secret': this.accessSecret,
-        ...init.headers,
-      },
-    });
-    if (!response.ok) {
-      // A refused command comes back as { error: "<the command's own message>" }; a Discord rate
-      // limit (e.g. renaming a channel) as 429 with { error, retryAfter: <seconds> }.
-      const data = await response.json().catch(() => ({})) as { error?: unknown; retryAfter?: unknown };
-      throw new BotApiError(`Bot API ${response.status} for ${path}`, response.status,
-        typeof data.error === 'string' ? data.error : undefined, typeof data.retryAfter === 'number' ? data.retryAfter : undefined);
-    }
-    return response;
-  }
-}
+export { HttpBotApi };
 
 let instance: BotApi | undefined;
 
 export function getBotApi(): BotApi {
   if (instance) return instance;
   if (BOT_API_MODE === 'http') {
-    if (!BOT_API_URL || !CF_ACCESS_CLIENT_ID || !CF_ACCESS_CLIENT_SECRET) {
-      throw new Error('BOT_API_MODE=http needs BOT_API_URL, CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET.');
+    if (!BOT_API_URL || !CF_ACCESS_CLIENT_ID || !CF_ACCESS_CLIENT_SECRET || !BOT_API_SECRET) {
+      throw new BotApiError('Missing HTTP bot API settings', 503, BOT_UNAVAILABLE);
     }
-    instance = new HttpBotApi(BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET);
+    instance = new HttpBotApi(BOT_API_URL, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, BOT_API_SECRET);
   } else {
     const owners = (MOCK_OWNER_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean);
     instance = new MockBotApi(owners);

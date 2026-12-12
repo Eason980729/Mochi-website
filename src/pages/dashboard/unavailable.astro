@@ -1,0 +1,16 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import { BOT_UNAVAILABLE } from '../../lib/dashboard/botApiError';
+
+export const prerender = false;
+Astro.response.status = 503;
+---
+<DashboardLayout title={BOT_UNAVAILABLE} user={Astro.locals.user}>
+  <div class="mx-auto flex max-w-md flex-col items-center py-12 text-center">
+    <h1 class="mb-3 text-3xl">{BOT_UNAVAILABLE}</h1>
+    <p class="mb-8 text-muted">請稍候再試。</p>
+    <a href="/dashboard" class="inline-flex min-h-11 items-center rounded-md bg-button px-5 font-semibold text-button-text hover:opacity-90">
+      回到伺服器列表
+    </a>
+  </div>
+</DashboardLayout>

@@ -139,7 +139,7 @@ function context(host: ScopeHost): Record<string, string> {
   const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', ...options }).format(now);
   return {
     guilds: host.guilds.length.toLocaleString('en-US'),
-    members: host.guilds.reduce((sum, guild) => sum + guild.memberCount, 0).toLocaleString('en-US'),
+    members: host.guilds.reduce((sum, guild) => sum + (guild.memberCount ?? 0), 0).toLocaleString('en-US'),
     channels: '58', ping: '42ms',
     time: part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
     date: part({ year: 'numeric', month: '2-digit', day: '2-digit' }).replaceAll('-', '/'),
@@ -207,7 +207,12 @@ export function mockOwner(host: ScopeHost, method: string, path: string, body: R
       // Written first, then synced, as the command does: a failed sync leaves the setting saved.
       scopeState(host).set(item.identifier, updated);
       host.setBound(item.identifier, updated);
-      return { target: target(host, item.identifier), unchanged: false, sync: sync(item.guildIds, updated) } satisfies ScopeResult;
+      const result: ScopeResult = { target: target(host, item.identifier), unchanged: false, sync: sync(item.guildIds, updated) };
+      if (result.sync?.rateLimited) {
+        const message = '設定已寫入，但 Discord 限制了斜線指令的同步次數。';
+        throw new BotApiError(message, 429, message, result.sync.retryAfter ?? undefined, result);
+      }
+      return result;
     }
     case 'GET /system':
       return systemSnapshot();
@@ -222,7 +227,7 @@ export function mockOwner(host: ScopeHost, method: string, path: string, body: R
       return { ...auth, checkedNow: false } satisfies AuthSnapshot;
     case 'POST /manufacture/auth/verify': { // /manufacture auth status check_now:True
       const now = new Date().toISOString();
-      auth = { ...auth, status: 'VALID', lastResult: 'VALID', lastCheckedAt: now, lastSuccessAt: now, source: 'authenticated' };
+      auth = { ...auth, status: 'VALID', lastResult: 'VALID', lastCheckedAt: now, lastSuccessAt: now, source: 'AUTHENTICATED' };
       return { ...auth, checkedNow: true } satisfies AuthSnapshot;
     }
     case 'GET /presence':

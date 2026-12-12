@@ -26,11 +26,12 @@ export default defineConfig({
       DISCORD_CLIENT_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
       /** HMAC key for the dashboard session cookie; at least 32 random characters. */
       SESSION_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
-      /** mock = fake data for building the dashboard; http = the real bot API (not built yet). */
+      /** mock = fake data for building the dashboard; http = the real bot API. */
       BOT_API_MODE: envField.enum({ context: 'server', access: 'secret', values: ['mock', 'http'], default: 'mock' }),
       BOT_API_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
       CF_ACCESS_CLIENT_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
       CF_ACCESS_CLIENT_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      BOT_API_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
       /** Mock mode only: comma-separated Discord user IDs treated as the bot owner. */
       MOCK_OWNER_IDS: envField.string({ context: 'server', access: 'secret', optional: true }),
     },

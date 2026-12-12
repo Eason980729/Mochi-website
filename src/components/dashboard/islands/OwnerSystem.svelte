@@ -178,7 +178,7 @@
         <dt class="text-label">最近驗證結果</dt><dd>{auth.lastResult ? AUTH_STATUS_LABELS[auth.lastResult] : '尚無紀錄'}</dd>
         <dt class="text-label">最後驗證時間</dt><dd>{authTime(auth.lastCheckedAt)}</dd>
         <dt class="text-label">最後成功時間</dt><dd>{authTime(auth.lastSuccessAt)}</dd>
-        <dt class="text-label">目前 API 來源</dt><dd>{auth.source === 'authenticated' ? '登入 API' : '尚無成功來源'}</dd>
+        <dt class="text-label">目前 API 來源</dt><dd>{auth.source === 'AUTHENTICATED' ? '登入 API' : '尚無成功來源'}</dd>
         <dt class="text-label">設定檔狀態</dt><dd>{authConfigText(auth.configuration)}</dd>
       </dl>
     {/if}

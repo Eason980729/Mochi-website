@@ -144,8 +144,7 @@ export function mockTicketV2(guildId: string, actorName: string, route: string, 
           || (ticket.ownerName ?? '').toLowerCase().includes(q) || ticket.buttonName.toLowerCase().includes(q))
         .sort((a, b) => b.number - a.number)
         .map(publicTicket);
-      const pages = Math.max(1, Math.ceil(items.length / TICKET_PAGE_SIZE));
-      const page = Math.min(Math.max(1, Number(query.get('page')) || 1), pages);
+      const page = Math.max(1, Number(query.get('page')) || 1);
       return { items: items.slice((page - 1) * TICKET_PAGE_SIZE, page * TICKET_PAGE_SIZE), total: items.length, page, pageSize: TICKET_PAGE_SIZE } satisfies Page<TicketV2>;
     }
     case 'POST /ticket-v2/tickets/:/rename': { // /ticket-v2 rename (run in that ticket's channel)

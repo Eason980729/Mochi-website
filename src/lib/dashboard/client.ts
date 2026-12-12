@@ -1,8 +1,9 @@
 /** Browser-side helpers for the dashboard islands. No server imports here. */
+import type { ScopeResult } from './owner';
 
 export type PatchResult<T> =
   | { ok: true; data: T }
-  | { ok: false; message: string; errors: Record<string, string>; rateLimited?: boolean };
+  | { ok: false; message: string; errors: Record<string, string>; rateLimited?: boolean; savedScope?: ScopeResult };
 
 export const patchJson = <T,>(url: string, body: unknown) => sendJson<T>('PATCH', url, body);
 
@@ -35,7 +36,10 @@ export async function sendJson<T>(method: 'PATCH' | 'POST' | 'PUT' | 'DELETE', u
     }
     // Owner APIs answer a lapsed session with the plain 404 every unknown path gets.
     if (response.status === 404 && data.error === 'Not found') return { ok: false, message: '登入已過期，請重新整理頁面後再登入。', errors: {} };
-    return { ok: false, message: data.error ?? '操作失敗，請稍後再試。', errors: data.errors ?? {}, rateLimited: response.status === 429 };
+    return {
+      ok: false, message: data.error ?? '操作失敗，請稍後再試。', errors: data.errors ?? {},
+      rateLimited: response.status === 429, savedScope: data.savedScope,
+    };
   } catch {
     return { ok: false, message: '網路連線失敗，請檢查連線後再試。', errors: {} };
   }
