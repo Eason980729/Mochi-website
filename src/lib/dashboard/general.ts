@@ -1,19 +1,10 @@
-import general from '../../data/general.json';
-
+/**
+ * Guild-wide settings (the dashboard's 權限 page). The bot only speaks Traditional Chinese and
+ * runs on Asia/Taipei, and each feature keeps its own colour, so permissions are all there is.
+ */
 export interface GuildSettings {
-  language: string;
-  /** IANA time zone, e.g. "Asia/Taipei". */
-  timezone: string;
-  /** Components V2 Container accent colour shared by every feature, "#RRGGBB". */
-  themeColor: string;
   /** Roles authorised by /admin; members with Discord Administrator always count. */
   adminRoleIds: string[];
-  logChannelId: string | null;
-  logEvents: string[];
 }
 
-export const languages = general.languages;
-export const defaultSettings = general.defaults as GuildSettings;
-export const commonTimezones = general.commonTimezones;
-export const logEventGroups = general.logEventGroups;
-export const logEvents = logEventGroups.flatMap((group) => group.events.map((event) => event.value));
+export const defaultSettings: GuildSettings = { adminRoleIds: [] };

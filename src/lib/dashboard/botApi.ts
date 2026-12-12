@@ -102,13 +102,13 @@ const mockGuilds: MockGuild[] = [
     id: '100000000000000001', name: 'Mochi 測試伺服器', icon: null,
     bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket'],
     disabled: new Set(['valo', 'lottery']),
-    settings: { ...defaultSettings, adminRoleIds: ['200000000000000002'], logChannelId: '300000000000000005', logEvents: ['member_join', 'member_leave', 'mochi_settings'] },
+    settings: { adminRoleIds: ['200000000000000002'] },
     changes: [
       { at: minutesAgo(12), userName: 'eason', featureId: 'welcome', summary: '更新了歡迎訊息的發送頻道' },
-      { at: minutesAgo(95), userName: 'eason', featureId: null, summary: '將時區改為 Asia/Taipei' },
+      { at: minutesAgo(95), userName: 'eason', featureId: null, summary: '更新了管理角色' },
       { at: minutesAgo(60 * 26), userName: 'mod_hana', featureId: 'music', summary: '把預設音量調整為 60' },
       { at: minutesAgo(60 * 24 * 3), userName: 'eason', featureId: 'reaction', summary: '新增了反應身分組面板「遊戲身分」' },
-      { at: minutesAgo(60 * 24 * 6), userName: 'mod_hana', featureId: null, summary: '設定了日誌頻道' },
+      { at: minutesAgo(60 * 24 * 6), userName: 'mod_hana', featureId: 'ai', summary: '啟用了AI 聊天' },
     ],
   },
   {
@@ -122,7 +122,7 @@ const mockGuilds: MockGuild[] = [
     id: '100000000000000003', name: '讀書會', icon: null,
     bound: [],
     disabled: new Set(['reaction']),
-    settings: { ...defaultSettings, timezone: 'Asia/Tokyo' },
+    settings: { ...defaultSettings },
     changes: [],
   },
 ];
@@ -151,10 +151,7 @@ const mockRoles = (guildId: string): Role[] => [
   { id: '200000000000000006', name: 'Mochi', color: 0x6FCF9B, position: 7, managed: true },
 ];
 
-const settingLabels: Record<keyof GuildSettings, string> = {
-  language: '語言', timezone: '時區', themeColor: '主題色',
-  adminRoleIds: '管理角色', logChannelId: '日誌頻道', logEvents: '日誌事件',
-};
+const settingLabels: Record<keyof GuildSettings, string> = { adminRoleIds: '管理角色' };
 
 export class MockBotApi implements BotApi {
   constructor(private readonly ownerIds: string[] = []) {}

@@ -1,0 +1,37 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import PermissionSettings from '../../../components/dashboard/islands/PermissionSettings.svelte';
+import { getBotApi } from '../../../lib/dashboard/botApi';
+import { loadGuildContext, NOT_FOUND } from '../../../lib/dashboard/context';
+import { isAssignableRole } from '../../../lib/dashboard/validate';
+
+export const prerender = false;
+
+const context = await loadGuildContext(Astro);
+if (!context) return Astro.rewrite(NOT_FOUND);
+
+const api = getBotApi();
+const { user, guild } = context;
+const [settings, allRoles] = await Promise.all([api.getGuildSettings(user.id, guild.id), api.getRoles(user.id, guild.id)]);
+const roles = allRoles
+  .filter((role) => isAssignableRole(role, guild.id))
+  .sort((a, b) => b.position - a.position)
+  .map(({ id, name, color }) => ({ id, name, color }));
+---
+<DashboardLayout title={`權限・${guild.name}`} context={context} active="permissions">
+  <p class="pixel-label mb-2">PERMISSIONS</p>
+  <h1 class="mb-2 text-3xl">權限</h1>
+  <p class="mb-8 text-muted">設定哪些身分組可以使用 Mochi 的管理者指令（對應 /admin）。</p>
+
+  <div class="mb-6 rounded-lg border border-line bg-subtle p-4 text-sm leading-relaxed">
+    <p class="mb-1 font-semibold">誰可以使用管理者指令</p>
+    <ul class="list-disc space-y-1 pl-5 text-muted">
+      <li>具有 Discord「管理員（Administrator）」權限的成員，一定可以使用。</li>
+      <li>持有下方勾選身分組的成員也可以使用，並且能進入這個後台。</li>
+      <li>具有「管理伺服器」權限的成員可以進入後台。</li>
+    </ul>
+  </div>
+  <PermissionSettings client:only="svelte" guildId={guild.id} initial={settings.adminRoleIds} roles={roles}>
+    <p slot="fallback" class="text-muted">載入中…</p>
+  </PermissionSettings>
+</DashboardLayout>

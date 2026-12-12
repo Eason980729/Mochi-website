@@ -19,7 +19,7 @@ interface Props {
   /** Present on /dashboard/[guildId] pages: draws the guild sidebar. */
   context?: GuildContext;
   owner?: boolean;
-  /** Sidebar key of the current page, e.g. "overview", "general/basic", "feature/welcome", "templates". */
+  /** Sidebar key of the current page, e.g. "overview", "permissions", "feature/welcome", "templates". */
   active?: string;
 }
 
@@ -30,13 +30,10 @@ const base = context ? `/dashboard/${context.guild.id}` : '';
 
 type NavItem = { key: string; label: string; href: string; icon?: Parameters<typeof Icon>[0]['name']; enabled?: boolean; soon?: boolean };
 const groups: { label?: string; items: NavItem[] }[] = context ? [
-  { items: [{ key: 'overview', label: '總覽', href: base, icon: 'dashboard' }] },
   {
-    label: '通用',
     items: [
-      { key: 'general/basic', label: '基本', href: `${base}/general/basic`, icon: 'settings' },
-      { key: 'general/permissions', label: '權限', href: `${base}/general/permissions`, icon: 'shield' },
-      { key: 'general/logs', label: '日誌', href: `${base}/general/logs`, icon: 'logs' },
+      { key: 'overview', label: '總覽', href: base, icon: 'dashboard' },
+      { key: 'permissions', label: '權限', href: `${base}/permissions`, icon: 'shield' },
     ],
   },
   ...(['global', 'optional', 'custom'] as const).map((scope) => ({

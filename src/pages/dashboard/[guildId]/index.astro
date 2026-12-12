@@ -59,11 +59,11 @@ function ago(iso: string) {
             const feature = change.featureId ? getFeature(change.featureId) : undefined;
             return (
               <li class="flex gap-3">
-                <span class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-tint text-accent"><Icon name={feature ? 'puzzle' : 'settings'} size={16} /></span>
+                <span class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-tint text-accent"><Icon name={feature ? 'puzzle' : 'shield'} size={16} /></span>
                 <div class="min-w-0">
                   <p class="text-sm">{change.summary}</p>
                   <p class="text-xs text-muted">
-                    {change.userName}・{feature ? feature.name : '通用設定'}・<time datetime={change.at} title={time.format(new Date(change.at))}>{ago(change.at)}</time>
+                    {change.userName}・{feature ? feature.name : '權限'}・<time datetime={change.at} title={time.format(new Date(change.at))}>{ago(change.at)}</time>
                   </p>
                 </div>
               </li>
