@@ -115,7 +115,7 @@ const MOCK_MEMBER_ID = '000000000000000002';
 const mockGuilds: MockGuild[] = [
   {
     id: '100000000000000001', name: 'Mochi 測試伺服器', icon: null,
-    bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket', 'weapon', 'customer'],
+    bound: ['ai', 'music', 'ticket-v2', 'valo', 'manufacture', 'live', 'lottery', 'ticket', 'weapon', 'customer', 'wallet'],
     facts: {
       music: { panelChannelId: '300000000000000008' },
       'ticket-v2': { panelChannelId: '300000000000000002', buttons: 0 },
@@ -201,6 +201,7 @@ const emptyStates: FeatureStates = {
   ticket: { panelChannelId: null, accessRoles: 0 },
   weapon: {},
   customer: { orderChannelId: null },
+  wallet: { members: 0, transactions: 0 },
 };
 
 

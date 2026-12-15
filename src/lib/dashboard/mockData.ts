@@ -5,9 +5,10 @@
  */
 import { BotApiError } from './botApiError';
 import type {
-  LiveData, LiveStreamer, LotteryData, LotteryPool, LotteryRecord, LotterySession, Page, ReactionPanel, WeaponCode,
+  LiveData, LiveStreamer, LotteryData, LotteryPool, LotteryRecord, LotterySession, Page, ReactionPanel, WalletBalance, WalletHistory,
+  WalletTransaction, WeaponCode,
 } from './data';
-import { LOTTERY_RECORD_PAGE_SIZE, REACTION_MAX_MAPPINGS, WEAPON_PAGE_SIZE } from './data';
+import { LOTTERY_RECORD_PAGE_SIZE, REACTION_MAX_MAPPINGS, WALLET_PAGE_SIZE, WEAPON_PAGE_SIZE } from './data';
 import { mockTicketV1, mockTicketV1Csv } from './mockTicketV1';
 import { mockTicketV2, mockTicketV2Csv, mockTicketV2Facts } from './mockTicketV2';
 import { mockCustomer } from './mockCustomer';
@@ -17,6 +18,8 @@ interface MockStore {
   live: LiveData;
   lottery: { pools: Omit<LotteryPool, 'activeSessions'>[]; sessions: (LotterySession & { poolId: number | null })[]; records: (LotteryRecord & { sessionId: number })[] };
   weapon: WeaponCode[];
+  /** Wallet ledger per member (oldest first); balances follow from it. Independent of customer. */
+  wallet: { members: { userId: string; userName: string | null }[]; transactions: (WalletTransaction & { userId: string })[] };
 }
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -28,7 +31,7 @@ const modes = ['烽火地帶', '全面戰場'];
 
 function seed(guildId: string): MockStore {
   if (guildId !== '100000000000000001') {
-    return { reaction: [], live: { channelId: null, streamers: [] }, lottery: { pools: [], sessions: [], records: [] }, weapon: [] };
+    return { reaction: [], live: { channelId: null, streamers: [] }, lottery: { pools: [], sessions: [], records: [] }, weapon: [], wallet: { members: [], transactions: [] } };
   }
   return {
     reaction: [
@@ -77,7 +80,53 @@ function seed(guildId: string): MockStore {
       fullCode: `${weaponNames[index % 10]}-${modes[index % 2]}-6H${(1000 + index * 37).toString(36).toUpperCase()}`,
       description: index % 3 === 0 ? '近距離手感穩，適合衝點。' : '', createdAt: ago(60 * index * 7),
     })),
+    wallet: seedWallet(),
   };
+}
+
+/**
+ * About 30 members (two pages of balances), two of whom have left the server (userName null), some
+ * with equal balances, one with more than a page of records; notes are sometimes empty and one
+ * operator has left too (operatorName null).
+ */
+function seedWallet(): MockStore['wallet'] {
+  const names = ['hana', 'kuro', 'yuki', 'ren', '小麻糬', 'sora', 'mika', 'taro', '阿凱', 'nana'];
+  const members = Array.from({ length: 30 }, (_, index) => ({
+    userId: String(600000000000000001n + BigInt(index)),
+    userName: index === 7 || index === 19 ? null : `${names[index % 10]}${index >= 10 ? index : ''}`,
+  }));
+  const operators = [
+    { operatorId: '000000000000000001', operatorName: '測試管理員' },
+    { operatorId: '600000000000000099', operatorName: null },
+  ];
+  const notes = ['首次儲值', '', '活動獎勵', '', '兌換商品', '補償'];
+  const transactions: (WalletTransaction & { userId: string })[] = [];
+  let id = 1;
+  members.forEach((member, index) => {
+    // Member 0 has 40 records (two pages); a few members end on equal balances.
+    const count = index === 0 ? 40 : 1 + (index % 4);
+    let balance = 0;
+    for (let step = 0; step < count; step += 1) {
+      const add = step === 0 || step % 3 !== 2;
+      const amount = index === 3 || index === 4 ? 5000 : 500 * (1 + ((index * 7 + step * 3) % 40));
+      const delta = add ? amount : -Math.min(amount, balance);
+      if (delta === 0) continue;
+      balance += delta;
+      transactions.push({
+        id: id++, userId: member.userId, delta, balanceAfter: balance, ...operators[(index + step) % 5 === 4 ? 1 : 0],
+        note: notes[(index + step) % notes.length], createdAt: ago(60 * 24 * 30 - index * 200 - step * 90),
+      });
+    }
+  });
+  return { members, transactions };
+}
+
+function walletBalances(data: MockStore): WalletBalance[] {
+  return data.wallet.members.map(({ userId, userName }) => {
+    const rows = data.wallet.transactions.filter((row) => row.userId === userId);
+    const last = rows.at(-1);
+    return { userId, userName, balance: last?.balanceAfter ?? 0, transactions: rows.length, updatedAt: last?.createdAt ?? null };
+  }).filter((row) => row.transactions > 0);
 }
 
 const stores = new Map<string, MockStore>();
@@ -103,6 +152,7 @@ export function mockDataFacts(guildId: string) {
     live: { streamers: data.live.streamers.length },
     lottery: { pools: data.lottery.pools.length, activeSessions: data.lottery.sessions.filter((session) => session.status === 'active').length },
     'ticket-v2': mockTicketV2Facts(guildId),
+    wallet: { members: walletBalances(data).length, transactions: data.wallet.transactions.length },
   };
 }
 
@@ -251,6 +301,22 @@ export function mockData(guildId: string, method: string, path: string, body: Bo
         .filter((code) => (!q || code.weaponName.toLowerCase().includes(q)) && (!type || code.weaponType === type))
         .sort((a, b) => b.id - a.id);
       return paginate(items, query, WEAPON_PAGE_SIZE);
+    }
+
+    // ---- wallet (read-only) ----
+    case 'GET /wallet/balances': { // every member with records, highest balance first, then by user ID
+      const q = (query.get('q') ?? '').trim().toLowerCase();
+      const items = walletBalances(data)
+        .filter((row) => !q || row.userId === q || (row.userName ?? '').toLowerCase().includes(q))
+        .sort((a, b) => b.balance - a.balance || (BigInt(a.userId) < BigInt(b.userId) ? -1 : 1));
+      return paginate(items, query, WALLET_PAGE_SIZE);
+    }
+    case 'GET /wallet/members/:/transactions': { // /wallet history, newest first; no records → balance 0
+      const userId = parts[2];
+      const rows = data.wallet.transactions.filter((row) => row.userId === userId).reverse();
+      const userName = data.wallet.members.find((member) => member.userId === userId)?.userName ?? null;
+      const page = paginate(rows.map(({ userId: _, ...row }) => row), query, WALLET_PAGE_SIZE);
+      return { userId, userName, balance: rows[0]?.balanceAfter ?? 0, ...page } satisfies WalletHistory;
     }
   }
   throw new BotApiError(`Mock has no route ${route}`, 404);

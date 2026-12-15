@@ -5,7 +5,7 @@
  *
  * Permissions: every command below is `admin_only` in the bot (Discord Administrator, or a role
  * granted with /admin access), except /weapon search (anyone) and /ticket-v2 close (admins, or that
- * button's support roles), /customer query (anyone). The dashboard only lets in users who pass admin_only (spec §3), so no
+ * button's support roles), /customer query (anyone). Wallet is read-only and admin_only like /wallet history. The dashboard only lets in users who pass admin_only (spec §3), so no
  * operation is looser than its command, and the bot checks the user again on each call.
  */
 import type { Channel, Role } from './botApi';
@@ -120,6 +120,10 @@ export const operations: DataOperation[] = [
   {
     feature: 'weapon', method: 'GET', pattern: /^\/weapon\/codes$/, command: '/weapon search', query: ['q', 'type', 'page'],
   },
+
+  // ---- wallet — read-only; /wallet add and /wallet deduct stay commands (spec §6) ------------
+  { feature: 'wallet', method: 'GET', pattern: /^\/wallet\/balances$/, command: '/wallet history（列出全部成員的餘額）', query: ['q', 'page'] },
+  { feature: 'wallet', method: 'GET', pattern: new RegExp(`^/wallet/members/${ID}/transactions$`), command: '/wallet history', query: ['page'] },
 
   // ---- ticket (v1) — its own paths and data, nothing shared with ticket-v2 ---------------------
   { feature: 'ticket', method: 'GET', pattern: /^\/ticket\/tickets$/, command: '/ticket csv（依編號或使用者查詢）', query: ['q', 'status', 'page'] },

@@ -4,7 +4,7 @@
  * is decided here, following what the bot itself needs before the feature does anything.
  */
 
-/** Facts per feature. Features with nothing to set up (music, valo, weapon) report no "configured". */
+/** Facts per feature. Features with nothing to set up (music, valo, weapon, wallet) report no "configured". */
 export interface FeatureStates {
   welcome: { channelId: string | null };
   reaction: { panels: number; mappings: number };
@@ -19,6 +19,7 @@ export interface FeatureStates {
   ticket: { panelChannelId: string | null; accessRoles: number };
   weapon: Record<string, never>;
   customer: { orderChannelId: string | null };
+  wallet: { members: number; transactions: number };
 }
 
 export type FeatureId = keyof FeatureStates;
@@ -111,6 +112,10 @@ const describers: { [K in FeatureId]: (state: FeatureStates[K], channel: Channel
   customer: ({ orderChannelId }, channel) => orderChannelId
     ? { configured: true, summary: `會讀取 ${channel(orderChannelId)} 的派單明細來統計。`, details: [] }
     : { configured: false, summary: '尚未設定派單明細頻道，不會統計消費。', details: [], hint: { text: '可以用 /customer channel 設定。', command: '/customer channel', settings: true } },
+
+  wallet: ({ members, transactions }) => members > 0
+    ? { configured: null, summary: `${members.toLocaleString('en-US')} 位成員有錢包紀錄，共 ${transactions.toLocaleString('en-US')} 筆異動。`, details: [] }
+    : { configured: null, summary: '還沒有成員有錢包紀錄。', details: [], hint: { text: '可以用 /wallet add 為成員儲值，或在頻道裡用 /wallet panel 建立面板。', command: '/wallet add' } },
 };
 
 /** Overview text for one feature. `channel` turns an ID into a display name such as "#歡迎". */

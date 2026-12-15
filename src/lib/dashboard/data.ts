@@ -131,6 +131,44 @@ export interface Page<T> {
 
 export const WEAPON_PAGE_SIZE = 25;
 
+// ---- wallet (/wallet history; read-only) — independent of customer -----------------------------
+// Amounts are whole numbers; times are UTC ISO 8601 from the bot.
+
+/** One row of the balance list: members with wallet records, highest balance first. */
+export interface WalletBalance {
+  userId: string;
+  /** Server nickname, or null when the member has left the server. */
+  userName: string | null;
+  balance: number;
+  transactions: number;
+  /** Time of the latest transaction. */
+  updatedAt: string | null;
+}
+
+/** One /wallet add or /wallet deduct record. */
+export interface WalletTransaction {
+  id: number;
+  /** Positive for an add, negative for a deduction. */
+  delta: number;
+  balanceAfter: number;
+  operatorId: string;
+  operatorName: string | null;
+  /** Empty string when no note was given. */
+  note: string;
+  createdAt: string;
+}
+
+/** /wallet history: a member's balance and records, newest first. No records: balance 0 and no items. */
+export interface WalletHistory extends Page<WalletTransaction> {
+  userId: string;
+  userName: string | null;
+  balance: number;
+}
+
+export const WALLET_PAGE_SIZE = 25;
+/** Amounts with thousands separators and no currency sign, e.g. 12,345. */
+export const formatWalletAmount = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
+
 // ---- Discord ------------------------------------------------------------------------------------
 /** Discord allows a channel to be renamed about twice per 10 minutes. */
 export const CHANNEL_RENAME_LIMIT = { count: 2, windowSeconds: 600 };
