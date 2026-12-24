@@ -15,7 +15,7 @@ import '../../../../styles/command-reference.css';
 [操作指南](/docs/guides/tickets) · [權限定義](/docs/commands#管理者權限)
 
 <details class="command-jump">
-<summary>指令索引（12）</summary>
+<summary>指令索引（13）</summary>
 <nav id="指令快速索引" class="command-index" aria-label="指令快速索引">
 <div class="command-index-group">
   <p class="command-index-label">處理案件</p>
@@ -23,6 +23,7 @@ import '../../../../styles/command-reference.css';
     <li><a href="#ticket-v2-close"><code>/ticket-v2 close</code></a></li>
     <li><a href="#ticket-v2-rename"><code>/ticket-v2 rename</code></a></li>
     <li><a href="#ticket-v2-csv"><code>/ticket-v2 csv</code></a></li>
+    <li><a href="#ticket-v2-csv_delete"><code>/ticket-v2 csv_delete</code></a></li>
   </ul>
 </div>
 <div class="command-index-group">
@@ -110,6 +111,27 @@ import '../../../../styles/command-reference.css';
 `user` 是篩選開單者，不是只匯出該成員的發言；CSV 可能包含其他參與者的訊息。下載的是關閉時已產生的檔案，不會重新擷取頻道或補回已刪除的內容。
 
 客服角色或開單者不會只因能關單就取得此指令權限。CSV 透過僅請求者可見的 Discord 回覆提供；下載或轉傳的檔案不受這則回覆的可見性限制，請妥善處理紀錄內的個人資料。
+
+</section>
+
+<section class="command-block" aria-labelledby="ticket-v2-csv_delete">
+
+### `/ticket-v2 csv_delete`
+
+永久刪除一張已關閉案件的對話紀錄與表單答案。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `ticket_number` | 必填・文字 | 案件編號，例如 `00001` 或 `1`。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在同一伺服器使用，案件須已關閉；由發起者在 60 秒內確認。</dd></div>
+</dl>
+
+**操作方式**：在 `ticket_number` 填入案件編號，核對顯示的類型與開單者，再選擇「確認刪除」。
+
+刪除後無法復原。案件編號、類型、開單者、狀態、時間與關閉者仍會保留；先前已下載的 CSV 不受影響。確認、取消與結果都只有自己看得到。
 
 </section>
 
