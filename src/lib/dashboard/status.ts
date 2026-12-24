@@ -4,7 +4,7 @@
  * is decided here, following what the bot itself needs before the feature does anything.
  */
 
-/** Facts per feature. Features with nothing to set up (music, valo, weapon, wallet) report no "configured". */
+/** Facts per feature. Features with nothing to set up (music, valo, weapon, wallet, giveaway) report no "configured". */
 export interface FeatureStates {
   welcome: { channelId: string | null };
   reaction: { panels: number; mappings: number };
@@ -20,6 +20,7 @@ export interface FeatureStates {
   weapon: Record<string, never>;
   customer: { orderChannelId: string | null };
   wallet: { members: number; transactions: number };
+  giveaway: { open: number; total: number };
 }
 
 export type FeatureId = keyof FeatureStates;
@@ -116,6 +117,10 @@ const describers: { [K in FeatureId]: (state: FeatureStates[K], channel: Channel
   wallet: ({ members, transactions }) => members > 0
     ? { configured: null, summary: `${members.toLocaleString('en-US')} 位成員有錢包紀錄，共 ${transactions.toLocaleString('en-US')} 筆異動。`, details: [] }
     : { configured: null, summary: '還沒有成員有錢包紀錄。', details: [], hint: { text: '可以用 /wallet add 為成員儲值，或在頻道裡用 /wallet panel 建立面板。', command: '/wallet add' } },
+
+  giveaway: ({ open, total }) => total > 0
+    ? { configured: null, summary: open > 0 ? `有 ${open} 場抽獎正在進行。` : '目前沒有進行中的抽獎。', details: [`這個伺服器共辦過 ${total.toLocaleString('en-US')} 場抽獎`] }
+    : { configured: null, summary: '還沒有任何抽獎。', details: [], hint: { text: '可以在頻道裡用 /giveaway button 建立第一場抽獎。', command: '/giveaway button' } },
 };
 
 /** Overview text for one feature. `channel` turns an ID into a display name such as "#歡迎". */

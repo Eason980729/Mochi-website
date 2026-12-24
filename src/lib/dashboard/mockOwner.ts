@@ -28,6 +28,7 @@ const TARGETS: [ScopeCategory, string, string][] = [
   ['global', 'welcome', 'cogs.global.welcome'],
   ['optional', 'ai', 'cogs.optional.ai_chat'], ['optional', 'manufacture', 'cogs.optional.delta_manufacture'], ['optional', 'music', 'cogs.optional.music'],
   ['optional', 'ticket-v2', 'cogs.optional.ticket_v2'], ['optional', 'valo', 'cogs.optional.valorant'],
+  ['optional', 'giveaway', 'cogs.optional.giveaway'],
   ['custom', 'customer', 'cogs.custom.customer_stats'], ['custom', 'live', 'cogs.custom.live_notifications'], ['custom', 'lottery', 'cogs.custom.lottery'],
   ['custom', 'ticket', 'cogs.custom.ticket'], ['custom', 'weapon', 'cogs.custom.weapon_codes'],
   ['custom', 'wallet', 'cogs.custom.wallet'],

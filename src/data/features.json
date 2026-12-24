@@ -256,6 +256,24 @@
       "status": "available"
     },
     {
+      "id": "giveaway",
+      "name": "抽獎系統",
+      "scope": "optional",
+      "tabs": [
+        "overview",
+        "data"
+      ],
+      "description": "用按鈕、反應、身分組或號碼牌舉辦抽獎，時間到自動開獎並公布得獎者。",
+      "fixed": [
+        "按鈕、反應與身分組抽獎每場最多 50 位得獎者。",
+        "號碼牌抽獎最多 10 個獎項，名額合計最多 100 名。",
+        "結束時間最多設定在 90 天內。",
+        "隨機取數不會保存紀錄。",
+        "建立、修改、開獎與重抽只能用指令。"
+      ],
+      "status": "available"
+    },
+    {
       "id": "live",
       "name": "直播通知",
       "scope": "custom",

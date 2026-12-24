@@ -169,6 +169,79 @@ export const WALLET_PAGE_SIZE = 25;
 /** Amounts with thousands separators and no currency sign, e.g. 12,345. */
 export const formatWalletAmount = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
+// ---- giveaway (/giveaway list, info, tickets; read-only) — unrelated to lottery ----------------
+// Times are UTC ISO 8601 from the bot.
+
+export const GIVEAWAY_STATUS_LABELS = { scheduled: '進行中', drawing: '開獎中', ended: '已結束', cancelled: '已取消' } as const;
+export type GiveawayStatus = keyof typeof GIVEAWAY_STATUS_LABELS;
+export const GIVEAWAY_ENTRY_LABELS = { button: '按鈕報名', reaction: '反應報名', role: '身分組直抽' } as const;
+export const GIVEAWAY_PAGE_SIZE = 25;
+/** "#0003", the way the bot shows ticket numbers. */
+export const giveawayTicket = (number: number) => `#${String(number).padStart(4, '0')}`;
+
+export interface GiveawaySummary {
+  /** The server's own giveaway number (guild_seq), as the commands take it. */
+  number: number;
+  title: string;
+  /** quick: one prize; raffle: numbered tickets and several prizes. */
+  kind: 'quick' | 'raffle';
+  /** null for a raffle. */
+  entryMode: keyof typeof GIVEAWAY_ENTRY_LABELS | null;
+  status: GiveawayStatus;
+  channelId: string;
+  endAt: string;
+  /** When the draw started or it was cancelled; null while scheduled. */
+  endedAt: string | null;
+  /** Current winners the bot could not DM. */
+  dmFailures: number;
+}
+export interface GiveawayWinner {
+  userId: string;
+  /** Server nickname, or null when the member has left. */
+  userName: string | null;
+  ticketNumber: number | null;
+  /** null: not sent yet, or DMs are off. */
+  dmStatus: 'sent' | 'failed' | null;
+}
+export interface GiveawayPrize {
+  name: string;
+  slots: number;
+  /** Current winners only (rerolled ones are left out); empty before the draw. */
+  winners: GiveawayWinner[];
+}
+/** /giveaway info. */
+export interface GiveawayDetail extends GiveawaySummary {
+  createdAt: string;
+  messageUrl: string | null;
+  createdById: string;
+  createdByName: string | null;
+  dmWinners: boolean;
+  /** Drawn from this role (entryMode role). */
+  poolRoleId: string | null;
+  eligibleRoleId: string | null;
+  note: string | null;
+  announceChannelId: string | null;
+  revealMode: 'all' | 'sequential';
+  revealInterval: number;
+  /** null when unknown: a role draw, or reactions before the draw. */
+  entryCount: number | null;
+  /** Active tickets; null unless a raffle. */
+  ticketCount: number | null;
+  /** Top prize first. */
+  prizes: GiveawayPrize[];
+}
+/** /giveaway tickets, one row per ticket. */
+export interface GiveawayTicket {
+  number: number;
+  userId: string;
+  userName: string | null;
+  /** The holder's name when the ticket was issued. */
+  holderName: string | null;
+  status: 'active' | 'revoked';
+  /** The prize this ticket currently wins. */
+  prizeName: string | null;
+}
+
 // ---- Discord ------------------------------------------------------------------------------------
 /** Discord allows a channel to be renamed about twice per 10 minutes. */
 export const CHANNEL_RENAME_LIMIT = { count: 2, windowSeconds: 600 };

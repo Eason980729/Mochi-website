@@ -162,7 +162,7 @@ export class HttpBotApi implements BotApi {
       const page = value as Page<WeaponCode>;
       return { ...page, items: page.items.map(createdAt) };
     }
-    // Wallet times are already UTC ISO 8601 with an offset, so they pass through unchanged.
+    // Wallet and giveaway times are already UTC ISO 8601 with an offset, so they pass through unchanged.
     if (/^\/ticket(?:-v2)?\/tickets$/.test(path)) {
       const page = value as Page<TicketV1 | TicketV2>;
       return { ...page, items: page.items.map(ticketTimes) };

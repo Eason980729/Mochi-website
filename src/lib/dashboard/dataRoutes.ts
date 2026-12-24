@@ -14,7 +14,7 @@ import {
   LIVE_NAME_MAX, LIVE_PLATFORMS, LIVE_URL_MAX, LOTTERY_POOL_NAME_MAX, LOTTERY_PRIZE_NAME_MAX, LOTTERY_WEIGHT_MAX,
   REACTION_EMOJI_MAX, REACTION_LABEL_MAX, WEAPON_TYPES, CHANNEL_NAME_MAX, normalizeName,
   TICKET_V2_BUTTON_NAME_MAX, TICKET_V2_FIELD_NAME_MAX, TICKET_V2_MODES, TICKET_V2_STYLES,
-  CUSTOMER_ALIAS_MAX, CUSTOMER_AMOUNT_MAX, CUSTOMER_REASON_MAX, displayCustomerName,
+  CUSTOMER_ALIAS_MAX, CUSTOMER_AMOUNT_MAX, CUSTOMER_REASON_MAX, displayCustomerName, GIVEAWAY_STATUS_LABELS,
 } from './data';
 
 export type Method = 'GET' | 'POST' | 'DELETE';
@@ -35,6 +35,8 @@ export interface DataOperation {
   command: string;
   /** Query parameters passed on to the bot (GET only). */
   query?: string[];
+  /** Values the "status" query parameter may take (default: open, closed). */
+  statuses?: string[];
   /** Needs the role list to validate. */
   needsRoles?: boolean;
   /** Needs the channel list to validate. */
@@ -124,6 +126,11 @@ export const operations: DataOperation[] = [
   // ---- wallet — read-only; /wallet add and /wallet deduct stay commands (spec §6) ------------
   { feature: 'wallet', method: 'GET', pattern: /^\/wallet\/balances$/, command: '/wallet history（列出全部成員的餘額）', query: ['q', 'page'] },
   { feature: 'wallet', method: 'GET', pattern: new RegExp(`^/wallet/members/${ID}/transactions$`), command: '/wallet history', query: ['page'] },
+
+  // ---- giveaway — read-only and admin_only like its commands; unrelated to lottery (spec §6) ----
+  { feature: 'giveaway', method: 'GET', pattern: /^\/giveaway\/giveaways$/, command: '/giveaway list（列出全部）', query: ['q', 'status', 'page'], statuses: Object.keys(GIVEAWAY_STATUS_LABELS) },
+  { feature: 'giveaway', method: 'GET', pattern: new RegExp(`^/giveaway/giveaways/${ID}$`), command: '/giveaway info' },
+  { feature: 'giveaway', method: 'GET', pattern: new RegExp(`^/giveaway/giveaways/${ID}/tickets$`), command: '/giveaway tickets', query: ['q', 'page'] },
 
   // ---- ticket (v1) — its own paths and data, nothing shared with ticket-v2 ---------------------
   { feature: 'ticket', method: 'GET', pattern: /^\/ticket\/tickets$/, command: '/ticket csv（依編號或使用者查詢）', query: ['q', 'status', 'page'] },
@@ -251,7 +258,7 @@ export function cleanQuery(operation: DataOperation, search: URLSearchParams) {
     if (key === 'page' && /^\d{1,5}$/.test(value) && Number(value) > 0) query.set(key, value);
     if (key === 'q') query.set(key, value.slice(0, 50));
     if (key === 'type' && WEAPON_TYPES.includes(value as never)) query.set(key, value);
-    if (key === 'status' && (value === 'open' || value === 'closed')) query.set(key, value);
+    if (key === 'status' && (operation.statuses ?? ['open', 'closed']).includes(value)) query.set(key, value);
     if (key === 'channelId' && /^\d{17,20}$/.test(value)) query.set(key, value);
   }
   return query;
