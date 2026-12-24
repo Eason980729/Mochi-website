@@ -14,10 +14,10 @@ import '../../../../styles/command-reference.css';
 
 [操作指南](/docs/guides/ai) · [權限定義](/docs/commands#管理者權限)
 
-本頁的個人化與記憶操作以本人帳號為範圍，跨伺服器共用，不涵蓋頻道共享記憶。回覆可見性、資料傳送與清除範圍，請先閱讀[聊天與記憶管理指南](/docs/guides/ai#開始對話)。
+本頁的個人化與記憶操作只影響本人在**目前伺服器**的資料，不涵蓋頻道共享記憶。回覆可見性、資料傳送與清除範圍，請先閱讀[聊天與記憶管理指南](/docs/guides/ai#開始對話)。
 
 <details class="command-jump">
-<summary>指令索引（8）</summary>
+<summary>指令索引（14）</summary>
 <nav id="指令快速索引" class="command-index" aria-label="指令快速索引">
 <div class="command-index-group">
   <p class="command-index-label">對話與個人化</p>
@@ -34,12 +34,18 @@ import '../../../../styles/command-reference.css';
     <li><a href="#ai-forget"><code>/ai forget</code></a></li>
     <li><a href="#ai-forget-all"><code>/ai forget-all</code></a></li>
     <li><a href="#ai-forget-anything"><code>/ai forget-anything</code></a></li>
+    <li><a href="#ai-legacy"><code>/ai legacy</code></a></li>
+    <li><a href="#ai-legacy-forget"><code>/ai legacy-forget</code></a></li>
   </ul>
 </div>
 <div class="command-index-group">
   <p class="command-index-label">管理者設定</p>
   <ul>
-    <li><a href="#ai-channel"><code>/ai channel</code></a></li>
+    <li><a href="#ai-enable"><code>/ai enable</code></a></li>
+    <li><a href="#ai-disable"><code>/ai disable</code></a></li>
+    <li><a href="#ai-channel-block-add"><code>/ai channel block-add</code></a></li>
+    <li><a href="#ai-channel-block-remove"><code>/ai channel block-remove</code></a></li>
+    <li><a href="#ai-channel-block-list"><code>/ai channel block-list</code></a></li>
   </ul>
 </div>
 </nav>
@@ -59,12 +65,12 @@ import '../../../../styles/command-reference.css';
 
 <dl class="command-access">
   <div><dt>使用權限</dt><dd>一般成員。</dd></div>
-  <div><dt>操作條件</dt><dd>在已開放 AI 的伺服器及已設定的 AI 聊天頻道使用。</dd></div>
+  <div><dt>操作條件</dt><dd>在已啟用 AI 的伺服器，且頻道未被隔離。</dd></div>
 </dl>
 
 **操作方式**：選擇 `/ai chat`，在 `message` 輸入「請用三點說明如何整理讀書筆記」。
 
-僅自己可見不代表內容不上傳或不儲存；回答時也可能按需讀取目前頻道歷史。公開對話改用文字頻道提及 Mochi，不是另一個 Slash Command；公開回答也可能使用你的個人化與長期記憶。
+僅自己可見不代表內容不上傳或不儲存；回答時也可能按需讀取目前頻道歷史。公開對話改用文字頻道提及 Mochi，不是另一個 Slash Command；公開回答可能使用你設定的語氣，以及從同一頻道公開對話整理出的長期記憶。
 
 </section>
 
@@ -104,7 +110,7 @@ import '../../../../styles/command-reference.css';
 
 ### `/ai memories`
 
-列出自己的長期記憶及 ID。
+列出自己在目前伺服器的長期記憶及 ID。
 
 <dl class="command-access">
   <div><dt>使用權限</dt><dd>一般成員。</dd></div>
@@ -140,7 +146,7 @@ import '../../../../styles/command-reference.css';
 
 ### `/ai forget-all`
 
-清空自己的所有長期記憶。
+清空自己在目前伺服器的所有長期記憶。
 
 <dl class="command-access">
   <div><dt>使用權限</dt><dd>一般成員。</dd></div>
@@ -155,37 +161,133 @@ import '../../../../styles/command-reference.css';
 
 ### `/ai forget-anything`
 
-經確認清除自己的個人化、長期記憶與短期聊天資料。
+經確認清除自己在目前伺服器的個人化、長期記憶與短期聊天資料。
 
 <dl class="command-access">
   <div><dt>使用權限</dt><dd>一般成員。</dd></div>
   <div><dt>操作條件</dt><dd>個人記憶服務需可用，執行後需由本人在 60 秒內完成確認。</dd></div>
 </dl>
 
-這項操作清除目前個人 AI 資料中的個人化設定、長期記憶與短期聊天紀錄，不會刪除 Discord 原訊息、頻道共享記憶或記憶操作事件紀錄，也不代表第三方或備份資料已永久刪除。
+這項操作清除你在目前伺服器的個人化設定、長期記憶與短期聊天紀錄，不會刪除 Discord 原訊息、頻道共享記憶或記憶操作事件紀錄，也不代表第三方或備份資料已永久刪除。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-legacy">
+
+### `/ai legacy`
+
+查看改為依伺服器分開保存前，自己留下的舊 AI 資料。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `page` | 選填・整數 | 頁碼，預設為 1。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，個人記憶服務需可用。</dd></div>
+</dl>
+
+舊資料已封存，不再用於聊天，也不會搬到任何伺服器。回覆僅自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-legacy-forget">
+
+### `/ai legacy-forget`
+
+經確認刪除自己的舊 AI 封存資料。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>個人記憶服務需可用，執行後需由本人完成確認。</dd></div>
+</dl>
+
+會刪除舊的個人化設定、記憶與對話封存，不影響各伺服器目前的個人資料。
 
 </section>
 
 ## 管理者設定
 
-<section class="command-block" aria-labelledby="ai-channel">
+<section class="command-block" aria-labelledby="ai-enable">
 
-### `/ai channel`
+### `/ai enable`
 
-新增允許 AI 聊天的文字頻道。
-
-| 參數 | 需求 | 說明 |
-| --- | --- | --- |
-| `channel` | 必填・文字頻道 | 允許使用 AI 的伺服器文字頻道。 |
+啟用此伺服器的 AI。
 
 <dl class="command-access">
   <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
   <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
 </dl>
 
-**操作方式**：選擇 `/ai channel`，在 `channel` 從清單選取要提供聊天的文字頻道。
+啟用後，所有未被隔離的文字頻道都能使用 `/ai chat` 或提及 Mochi。
 
-新增允許的聊天頻道；本頁收錄的 Slash Commands 沒有移除頻道操作。
+</section>
+
+<section class="command-block" aria-labelledby="ai-disable">
+
+### `/ai disable`
+
+停用此伺服器的 AI。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+停用後不能聊天，進行中的 AI 工作也會停止。已保存的個人記憶不會刪除。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-channel-block-add">
+
+### `/ai channel block-add`
+
+隔離指定文字頻道，禁止使用 AI。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `channel` | 必填・文字頻道 | 要禁止使用 AI 的頻道。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+隔離後，該頻道不能使用 AI 聊天，也不能執行 AI 指令。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-channel-block-remove">
+
+### `/ai channel block-remove`
+
+解除指定文字頻道的隔離。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `channel` | 必填・文字頻道 | 要重新開放 AI 的頻道。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+請在其他未被隔離的頻道執行，再選取要解除的頻道。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-channel-block-list">
+
+### `/ai channel block-list`
+
+查看此伺服器目前隔離的頻道。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+回覆會列出頻道、設定時間與操作者，僅自己可見。
 
 </section>
 
