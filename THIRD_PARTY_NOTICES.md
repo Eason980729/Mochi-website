@@ -32,7 +32,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Lucide：全部 23 個通用圖示
+## Lucide：全部 24 個通用圖示
 
 `src/components/Icon.astro` 的圖示均直接取自 Lucide 官方原始碼，固定於 Commit `03f11e2d6adc319ea21e9a1d5820a99cd3767257`，不依賴會變動的 `main` 分支。內嵌時保留 SVG 的全部幾何元素，外層沿用網站的 `currentColor`、尺寸與 1.5px 線寬。
 
@@ -44,6 +44,7 @@ SOFTWARE.
 | `chat` | [`message-circle`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/message-circle.svg) |
 | `music` | [`sixteenth-notes`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/sixteenth-notes.svg) |
 | `ticket` | [`ticket`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/ticket.svg) |
+| `gift` | [`gift`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/gift.svg) |
 | `chart` | [`chart-no-axes-column`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/chart-no-axes-column.svg) |
 | `arrow` | [`arrow-right`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/arrow-right.svg) |
 | `external` | [`arrow-up-right`](https://github.com/lucide-icons/lucide/blob/03f11e2d6adc319ea21e9a1d5820a99cd3767257/icons/arrow-up-right.svg) |

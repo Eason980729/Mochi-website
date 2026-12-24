@@ -4,7 +4,7 @@ export interface FeatureSummary {
   description: string;
   detail?: string;
   categoryLabel?: string;
-  icon: 'welcome' | 'roles' | 'key' | 'chat' | 'music' | 'ticket' | 'chart';
+  icon: 'welcome' | 'roles' | 'key' | 'chat' | 'music' | 'ticket' | 'gift' | 'chart';
 }
 
 export interface FeatureTool extends FeatureSummary {
@@ -58,6 +58,12 @@ export const optionalFeatures: Feature[] = [
     description: '把需要協助的事，好好接住。',
     detail: '從面板直接開單或填寫表單，在獨立客服頻道中，由設定的客服角色接手處理。',
     tags: ['表單開單', '客服角色'],
+  },
+  {
+    id: 'giveaway', docsAnchor: '抽獎系統', name: '抽獎系統', icon: 'gift',
+    description: '把驚喜，留給一起參與的人。',
+    detail: '用按鈕、反應、身分組或號碼牌舉辦抽獎，時間到自動開獎並公布得獎者，也能重抽或隨機取數。',
+    tags: ['自動開獎', '號碼牌', '重抽'],
   },
   {
     id: 'manufacture', name: '三角洲行動工具', icon: 'chart',

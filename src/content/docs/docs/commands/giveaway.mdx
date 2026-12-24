@@ -1,0 +1,416 @@
+---
+title: 抽獎系統指令參考
+description: 查閱抽獎的建立、號碼牌、開獎、重抽與查詢指令。
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 2
+---
+
+import '../../../../styles/command-reference.css';
+
+<div class="command-reference">
+
+查閱抽獎的建立、號碼牌、開獎、重抽與查詢指令。
+
+[操作指南](/docs/guides/giveaway) · [權限定義](/docs/commands#管理者權限)
+
+<details class="command-jump">
+<summary>指令索引（15）</summary>
+<nav id="指令快速索引" class="command-index" aria-label="指令快速索引">
+<div class="command-index-group">
+  <p class="command-index-label">建立抽獎</p>
+  <ul>
+    <li><a href="#giveaway-button"><code>/giveaway button</code></a></li>
+    <li><a href="#giveaway-reaction"><code>/giveaway reaction</code></a></li>
+    <li><a href="#giveaway-role"><code>/giveaway role</code></a></li>
+    <li><a href="#giveaway-raffle"><code>/giveaway raffle</code></a></li>
+    <li><a href="#giveaway-number"><code>/giveaway number</code></a></li>
+  </ul>
+</div>
+<div class="command-index-group">
+  <p class="command-index-label">號碼牌</p>
+  <ul>
+    <li><a href="#giveaway-ticket"><code>/giveaway ticket</code></a></li>
+    <li><a href="#giveaway-revoke"><code>/giveaway revoke</code></a></li>
+    <li><a href="#giveaway-tickets"><code>/giveaway tickets</code></a></li>
+    <li><a href="#giveaway-mytickets"><code>/giveaway mytickets</code></a></li>
+  </ul>
+</div>
+<div class="command-index-group">
+  <p class="command-index-label">管理與查詢</p>
+  <ul>
+    <li><a href="#giveaway-edit"><code>/giveaway edit</code></a></li>
+    <li><a href="#giveaway-end"><code>/giveaway end</code></a></li>
+    <li><a href="#giveaway-cancel"><code>/giveaway cancel</code></a></li>
+    <li><a href="#giveaway-reroll"><code>/giveaway reroll</code></a></li>
+    <li><a href="#giveaway-list"><code>/giveaway list</code></a></li>
+    <li><a href="#giveaway-info"><code>/giveaway info</code></a></li>
+  </ul>
+</div>
+</nav>
+</details>
+
+## 建立抽獎
+
+<section class="command-block" aria-labelledby="giveaway-button">
+
+### `/giveaway button`
+
+建立按鈕報名的抽獎。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `prize` | 必填・文字 | 獎品名稱，最多 100 字元。 |
+| `winners` | 必填・整數 | 中獎人數，1 至 50。 |
+| `end` | 必填・文字 | 結束時間，填時長（例如 `2h`）或臺北時間（例如 `2026-12-31 20:00`），最多 90 天內。 |
+| `channel` | 選填・文字頻道 | 發布頻道，省略時使用目前頻道。 |
+| `eligible_role` | 選填・身分組 | 可抽獎身分組，開獎時略過沒有此身分組的人；選 `@everyone` 視為不限。 |
+| `note` | 選填・文字 | 顯示在獎品名稱下方的說明，最多 200 字元。 |
+| `dm_winners` | 選填・是否 | 是否私訊通知得獎者，預設為否。 |
+| `image` | 選填・附件 | 獎品圖，支援 PNG、JPG、WebP 或 GIF，最大 8 MB；省略時使用伺服器圖示。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，Mochi 需能查看目標文字頻道並傳送訊息；上傳獎品圖另需附加檔案的權限。</dd></div>
+</dl>
+
+**操作方式**：選擇 `/giveaway button`，在 `prize` 填「Nitro 一個月」，`winners` 填 `1`，`end` 填 `2h`。
+
+成員按面板上的「參加抽獎」報名，開獎前可自行退出或重新參加。每人最多中獎一次。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-reaction">
+
+### `/giveaway reaction`
+
+建立反應報名的抽獎。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `prize` | 必填・文字 | 獎品名稱，最多 100 字元。 |
+| `winners` | 必填・整數 | 中獎人數，1 至 50。 |
+| `end` | 必填・文字 | 結束時間，填時長（例如 `2h`）或臺北時間（例如 `2026-12-31 20:00`），最多 90 天內。 |
+| `channel` | 選填・文字頻道 | 發布頻道，省略時使用目前頻道。 |
+| `eligible_role` | 選填・身分組 | 可抽獎身分組，開獎時略過沒有此身分組的人；選 `@everyone` 視為不限。 |
+| `note` | 選填・文字 | 顯示在獎品名稱下方的說明，最多 200 字元。 |
+| `dm_winners` | 選填・是否 | 是否私訊通知得獎者，預設為否。 |
+| `image` | 選填・附件 | 獎品圖，支援 PNG、JPG、WebP 或 GIF，最大 8 MB；省略時使用伺服器圖示。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，Mochi 需能查看目標文字頻道並傳送訊息；上傳獎品圖另需附加檔案的權限。此外需能讀取訊息歷史及新增反應。</dd></div>
+</dl>
+
+**操作方式**：選擇 `/giveaway reaction`，填寫獎品、中獎人數與結束時間；發布後可點面板下方的 🎉 測試報名。
+
+任何反應都算參加，加上多個反應仍只算一人。名單在開獎時讀取，請勿提前刪除抽獎面板或清除反應。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-role">
+
+### `/giveaway role`
+
+從指定身分組直接抽出得獎者。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `prize` | 必填・文字 | 獎品名稱，最多 100 字元。 |
+| `winners` | 必填・整數 | 中獎人數，1 至 50。 |
+| `pool_role` | 必填・身分組 | 從這個身分組的成員中抽出。 |
+| `end` | 選填・文字 | 結束時間，格式與其他抽獎相同；未開啟 `draw_now` 時必須填寫。 |
+| `draw_now` | 選填・是否 | 是否立即開獎，預設為否；開啟時忽略 `end`。 |
+| `channel` | 選填・文字頻道 | 發布頻道，省略時使用目前頻道。 |
+| `eligible_role` | 選填・身分組 | 可抽獎身分組，開獎時略過沒有此身分組的人；選 `@everyone` 視為不限。 |
+| `note` | 選填・文字 | 顯示在獎品名稱下方的說明，最多 200 字元。 |
+| `dm_winners` | 選填・是否 | 是否私訊通知得獎者，預設為否。 |
+| `image` | 選填・附件 | 獎品圖，支援 PNG、JPG、WebP 或 GIF，最大 8 MB；省略時使用伺服器圖示。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，Mochi 需能查看目標文字頻道並傳送訊息；上傳獎品圖另需附加檔案的權限。</dd></div>
+</dl>
+
+**操作方式**：在 `pool_role` 選取要抽選的身分組，並將 `draw_now` 設為是，送出後立即開獎。
+
+成員不需報名。同時設定 `eligible_role` 時，得獎者必須兩個身分組都有。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-raffle">
+
+### `/giveaway raffle`
+
+建立可設定多個獎項的號碼牌抽獎。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `name` | 必填・文字 | 抽獎名稱，最多 100 字元。 |
+| `end` | 必填・文字 | 結束時間，填時長（例如 `2h`）或臺北時間（例如 `2026-12-31 20:00`），最多 90 天內。 |
+| `reveal` | 必填・選項 | 得獎者的公布方式。 |
+| `channel` | 選填・文字頻道 | 發布頻道，省略時使用目前頻道。 |
+| `interval` | 選填・整數 | 依序公布時每個獎項的間隔秒數，3 至 300，預設 10。 |
+| `eligible_role` | 選填・身分組 | 可抽獎身分組，發號碼牌時檢查；選 `@everyone` 視為不限。 |
+| `note` | 選填・文字 | 顯示在獎品名稱下方的說明，最多 200 字元。 |
+| `announce_channel` | 選填・文字頻道 | 每次發牌都在此頻道公告；省略時不公告。 |
+| `dm_winners` | 選填・是否 | 是否私訊通知得獎者，預設為否。 |
+| `image` | 選填・附件 | 獎品圖，支援 PNG、JPG、WebP 或 GIF，最大 8 MB；省略時使用伺服器圖示。 |
+
+**固定選項**
+
+- `reveal` 選「一次全部公布」`all`：同時公布所有獎項。
+- `reveal` 選「依序公布（最後才開頭獎）」`sequential`：從最後一個獎項開始逐一公布。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，Mochi 需能查看目標文字頻道並傳送訊息；上傳獎品圖另需附加檔案的權限。Mochi 也需能在公告頻道傳送訊息。</dd></div>
+</dl>
+
+**操作方式**：填寫名稱、結束時間與公布方式後送出，再於表單填寫獎項，一行一個，例如「頭獎 1」。
+
+獎項由頭獎往下排列，最多 10 個；每項最多 50 名，合計最多 100 名，名稱最多 50 字元且不可重複。建立後以 `/giveaway ticket` 發放號碼牌。
+
+號碼牌公告會公開號碼與成員的顯示名稱，請確認公告頻道的可見範圍。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-number">
+
+### `/giveaway number`
+
+從數字範圍抽出不重複的數字並立即公布。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `minimum` | 必填・整數 | 最小的數字（包含），0 至 1,000,000,000。 |
+| `maximum` | 必填・整數 | 最大的數字（包含），必須大於 `minimum`。 |
+| `count` | 選填・整數 | 要抽出的數量，1 至 50，預設 1。 |
+| `title` | 選填・文字 | 抽獎名稱，最多 100 字元，預設為「隨機取數」。 |
+| `channel` | 選填・文字頻道 | 發布頻道，省略時使用目前頻道。 |
+| `note` | 選填・文字 | 顯示在獎品名稱下方的說明，最多 200 字元。 |
+| `image` | 選填・附件 | 獎品圖，支援 PNG、JPG、WebP 或 GIF，最大 8 MB；省略時使用伺服器圖示。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，Mochi 需能查看目標文字頻道並傳送訊息；上傳獎品圖另需附加檔案的權限。抽出數量不能超過範圍內的數字總數。</dd></div>
+</dl>
+
+**操作方式**：將 `minimum` 填 `1`、`maximum` 填 `100`、`count` 填 `3`，送出後公布三個數字。
+
+結果不會保存，也沒有抽獎編號，不能使用修改、重抽或查詢指令。
+
+</section>
+
+## 號碼牌
+
+<section class="command-block" aria-labelledby="giveaway-ticket">
+
+### `/giveaway ticket`
+
+發放號碼牌給指定成員。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+| `member` | 必填・成員 | 要發放的對象，不能選擇機器人。 |
+| `count` | 選填・整數 | 張數，1 至 50，預設 1。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>指定抽獎須為尚未開獎的號碼牌抽獎；有設定可抽獎身分組時，成員必須持有該身分組。</dd></div>
+</dl>
+
+**操作方式**：在 `giveaway` 選取抽獎，`member` 選取成員，`count` 填要發放的張數。
+
+號碼由系統依序分配，不能指定。持有多張號碼牌的成員可能中多個獎項。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-revoke">
+
+### `/giveaway revoke`
+
+收回指定的號碼牌。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+| `numbers` | 必填・文字 | 要收回的號碼，可用逗號與範圍，例如 `3, 7, 12-15`；一次最多 500 個。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>指定抽獎須為尚未開獎的號碼牌抽獎。</dd></div>
+</dl>
+
+**操作方式**：在 `giveaway` 選取抽獎，在 `numbers` 填要收回的實際號碼。
+
+收回後無法恢復，該號碼也不會重新發放；需要時請另外發放新的號碼牌。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-tickets">
+
+### `/giveaway tickets`
+
+查看某場抽獎的全部號碼牌。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>指定抽獎須為號碼牌抽獎。</dd></div>
+</dl>
+
+依持有者列出有效、已收回及中獎的號碼，回覆只有自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-mytickets">
+
+### `/giveaway mytickets`
+
+查看自己在某場抽獎的號碼牌。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>指定抽獎須為號碼牌抽獎。</dd></div>
+</dl>
+
+回覆只有自己可見，也可以改按抽獎面板上的「我的號碼牌」。
+
+</section>
+
+## 管理與查詢
+
+<section class="command-block" aria-labelledby="giveaway-edit">
+
+### `/giveaway edit`
+
+修改尚未開獎的抽獎。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+| `title` | 選填・文字 | 新的獎品或抽獎名稱，最多 100 字元。 |
+| `end` | 選填・文字 | 新的結束時間；填時長時從現在起算。 |
+| `winners` | 選填・整數 | 新的中獎人數，1 至 50；不適用於號碼牌抽獎。 |
+| `note` | 選填・文字 | 新的說明文字；填 `-` 可清除。 |
+| `eligible_role` | 選填・身分組 | 新的可抽獎身分組；選 `@everyone` 改為不限。 |
+| `image` | 選填・附件 | 新的獎品圖，格式與大小限制和建立時相同。 |
+| `prizes` | 選填・是否 | 設為是時開啟獎項表單；只適用於號碼牌抽獎。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>抽獎須尚未開獎，且至少填寫一個要修改的欄位；更換獎品圖需附加檔案的權限。</dd></div>
+</dl>
+
+**操作方式**：選取抽獎後，只填要修改的欄位；例如將 `end` 填 `1d`，改為從現在起一天後開獎。
+
+不能修改發布頻道、公布方式、私訊通知或號碼牌公告頻道。修改號碼牌抽獎的可抽獎身分組，不影響已發出的號碼牌。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-end">
+
+### `/giveaway end`
+
+提前開獎，或立即重試開獎失敗的抽獎。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>抽獎須為進行中或開獎中；提前開獎需在 120 秒內確認。</dd></div>
+</dl>
+
+開獎後無法復原，也不能再參加或發放號碼牌。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-cancel">
+
+### `/giveaway cancel`
+
+取消尚未開獎的抽獎。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>抽獎須尚未開獎，並在 120 秒內確認。</dd></div>
+</dl>
+
+取消後無法復原，也不會抽出得獎者。抽獎紀錄仍會保留。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-reroll">
+
+### `/giveaway reroll`
+
+重抽單一得獎者或整個獎項。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+| `member` | 選填・使用者 | 按鈕、反應、身分組抽獎使用：只重抽這位得獎者；省略時整個獎項重抽。 |
+| `prize` | 選填・文字 | 號碼牌抽獎使用：要重抽的獎項，可從自動完成選擇。 |
+| `number` | 選填・文字 | 號碼牌抽獎使用：只重抽這個中獎號碼，例如 `#0003`。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>抽獎須已結束；號碼牌抽獎至少填寫 <code>prize</code> 或 <code>number</code> 其中一項。</dd></div>
+</dl>
+
+**操作方式**：選取已結束的抽獎，在 `member` 選取無法領獎的得獎者，送出後重抽一位。
+
+重抽會公布新的結果，並排除這場曾經中獎的人；號碼牌抽獎則排除曾經中獎的號碼。若新得獎者會比原本少，需先確認；沒有其他符合資格的人時，名單維持不變。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-list">
+
+### `/giveaway list`
+
+列出進行中與最近結束的抽獎。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+包含所有進行中的抽獎，以及最近 15 場已結束或取消的抽獎；不包含隨機取數。
+
+</section>
+
+<section class="command-block" aria-labelledby="giveaway-info">
+
+### `/giveaway info`
+
+查看單場抽獎的詳情與得獎名單。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `giveaway` | 必填・整數 | 抽獎編號，可從自動完成選擇。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>指定抽獎須存在於同一伺服器。</dd></div>
+</dl>
+
+開啟私訊通知時，會一併列出每位得獎者的私訊是否送達。
+
+</section>
+
+</div>

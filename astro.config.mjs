@@ -77,6 +77,7 @@ export default defineConfig({
             { label: 'AI 聊天與記憶管理', slug: 'docs/guides/ai' },
             { label: '音樂播放器', slug: 'docs/guides/music' },
             { label: '客服單系統', slug: 'docs/guides/tickets' },
+            { label: '抽獎系統', slug: 'docs/guides/giveaway' },
             {
               label: '三角洲行動',
               collapsed: true,
@@ -97,6 +98,7 @@ export default defineConfig({
             { label: 'AI 聊天', slug: 'docs/commands/ai' },
             { label: '音樂播放器', slug: 'docs/commands/music' },
             { label: '客服單系統', slug: 'docs/commands/tickets' },
+            { label: '抽獎系統', slug: 'docs/commands/giveaway' },
             {
               label: '三角洲行動',
               collapsed: true,

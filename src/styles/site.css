@@ -152,8 +152,9 @@ h2 { font-size: clamp(1.65rem, 2.6vw, 2rem); line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   .optional-feature:has(a:hover, a:focus-visible) { transform: none; }
 }
-.optional-ai-chat, .optional-manufacture { grid-column: span 7; }
+.optional-ai-chat, .optional-giveaway { grid-column: span 7; }
 .optional-music, .optional-tickets { grid-column: span 5; }
+.optional-manufacture { grid-column: 1 / -1; }
 .optional-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 23px; color: var(--site-link); }
 .category-label { font-size: .66rem; letter-spacing: .05em; color: var(--site-muted); }
 .optional-feature h3 { font-size: 1.25rem; }
@@ -244,7 +245,7 @@ a.tool-row:hover .tool-copy strong { text-decoration: underline; text-underline-
   .common-feature-title > p { margin-top: 3px; }
   .common-feature > .feature-detail { margin-top: -5px; }
   .optional-feature { padding: 27px; }
-  .optional-ai-chat, .optional-music, .optional-tickets, .optional-manufacture { grid-column: span 6; }
+  .optional-ai-chat, .optional-music, .optional-tickets, .optional-giveaway { grid-column: span 6; }
   .availability-section { grid-template-columns: 1fr; gap: 24px; }
   .custom-service { flex-direction: column; align-items: flex-start; gap: 16px; }
   .docs-entry { grid-template-columns: 1fr; gap: 18px; padding: 28px; margin-bottom: 58px; }
