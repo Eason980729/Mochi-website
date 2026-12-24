@@ -22,8 +22,8 @@ export const docsPublication: Record<string, PublicationStatus> = {
   'docs/commands/giveaway': 'published',
   'docs/guides/ai': 'published',
   'docs/commands/ai': 'published',
-  'docs/terms': 'development',
-  'docs/privacy': 'development',
+  'docs/terms': 'published',
+  'docs/privacy': 'published',
 };
 
 export function normalizeDocId(id: string): string {

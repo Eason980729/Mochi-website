@@ -123,4 +123,4 @@ tableOfContents:
 
 案件尚未產生紀錄、紀錄已由管理者刪除，或檔案已不存在時無法取得；請確認編號與關閉結果。
 
-[客服單指令參考](/docs/commands/tickets)列出完整指令與權限。[隱私權政策（草稿）](/docs/privacy)仍在準備中，目前不是正式政策。
+[客服單指令參考](/docs/commands/tickets)列出完整指令與權限。資料如何保存與刪除，請見[隱私權政策](/docs/privacy)。

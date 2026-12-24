@@ -109,4 +109,4 @@ tableOfContents:
 
 <span id="接著閱讀"></span>
 
-[AI 指令參考](/docs/commands/ai)列出參數及清除條件。[隱私權政策（草稿）](/docs/privacy)仍在準備中，目前不是正式政策。
+[AI 指令參考](/docs/commands/ai)列出參數及清除條件。資料如何保存與刪除，請見[隱私權政策](/docs/privacy)。
