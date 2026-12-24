@@ -132,6 +132,10 @@ export const operations: DataOperation[] = [
   { feature: 'giveaway', method: 'GET', pattern: new RegExp(`^/giveaway/giveaways/${ID}$`), command: '/giveaway info' },
   { feature: 'giveaway', method: 'GET', pattern: new RegExp(`^/giveaway/giveaways/${ID}/tickets$`), command: '/giveaway tickets', query: ['q', 'page'] },
 
+  // ---- rating — read-only. /rating view names anonymous reviewers to admins only, and only they get in here ----
+  { feature: 'rating', method: 'GET', pattern: /^\/rating\/companions$/, command: '/rating rank（列出全部陪玩）', query: ['q', 'status', 'page'], statuses: ['active', 'inactive'] },
+  { feature: 'rating', method: 'GET', pattern: new RegExp(`^/rating/companions/${ID}/reviews$`), command: '/rating view', query: ['page'] },
+
   // ---- ticket (v1) — its own paths and data, nothing shared with ticket-v2 ---------------------
   { feature: 'ticket', method: 'GET', pattern: /^\/ticket\/tickets$/, command: '/ticket csv（依編號或使用者查詢）', query: ['q', 'status', 'page'] },
   { feature: 'ticket', method: 'GET', pattern: new RegExp(`^/ticket/tickets/${ID}/csv$`), command: '/ticket csv', file: true },

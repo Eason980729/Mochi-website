@@ -13,6 +13,7 @@ import { mockTicketV1, mockTicketV1Csv } from './mockTicketV1';
 import { mockTicketV2, mockTicketV2Csv, mockTicketV2Facts } from './mockTicketV2';
 import { mockCustomer } from './mockCustomer';
 import { mockGiveaway, mockGiveawayFacts } from './mockGiveaway';
+import { mockRating, mockRatingFacts } from './mockRating';
 
 interface MockStore {
   reaction: ReactionPanel[];
@@ -154,6 +155,7 @@ export function mockDataFacts(guildId: string) {
     lottery: { pools: data.lottery.pools.length, activeSessions: data.lottery.sessions.filter((session) => session.status === 'active').length },
     'ticket-v2': mockTicketV2Facts(guildId),
     giveaway: mockGiveawayFacts(guildId),
+    rating: mockRatingFacts(guildId),
     wallet: { members: walletBalances(data).length, transactions: data.wallet.transactions.length },
   };
 }
@@ -186,6 +188,7 @@ export function mockData(guildId: string, method: string, path: string, body: Bo
   if (parts[0] === 'ticket') return mockTicketV1(guildId, actorName, route, parts, body, query);
   if (parts[0] === 'ticket-v2') return mockTicketV2(guildId, actorName, route, parts, body, query);
   if (parts[0] === 'giveaway') return mockGiveaway(guildId, route, parts, query);
+  if (parts[0] === 'rating') return mockRating(guildId, route, parts, query);
   if (parts[0] === 'customer') return mockCustomer(guildId, actorName, route, parts, body, query);
 
   switch (route) {

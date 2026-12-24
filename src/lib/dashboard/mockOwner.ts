@@ -30,6 +30,7 @@ const TARGETS: [ScopeCategory, string, string][] = [
   ['optional', 'ticket-v2', 'cogs.optional.ticket_v2'], ['optional', 'valo', 'cogs.optional.valorant'],
   ['optional', 'giveaway', 'cogs.optional.giveaway'],
   ['custom', 'customer', 'cogs.custom.customer_stats'], ['custom', 'live', 'cogs.custom.live_notifications'], ['custom', 'lottery', 'cogs.custom.lottery'],
+  ['custom', 'rating', 'cogs.custom.rating'],
   ['custom', 'ticket', 'cogs.custom.ticket'], ['custom', 'weapon', 'cogs.custom.weapon_codes'],
   ['custom', 'wallet', 'cogs.custom.wallet'],
   ['owner', 'presence', 'cogs.owner.presence'], ['owner', 'scope', 'cogs.owner.owner_tools'], ['owner', 'system', 'cogs.owner.owner_tools'],

@@ -242,6 +242,51 @@ export interface GiveawayTicket {
   prizeName: string | null;
 }
 
+// ---- rating (/rating view, rank; read-only) ----------------------------------------------------
+// Averages are rounded half-up to one decimal by the bot; times are UTC ISO 8601.
+
+export const RATING_PAGE_SIZE = 25;
+/** Fewer reviews than this are left out of /rating rank. */
+export const RATING_MIN_RANK_REVIEWS = 3;
+export const formatRating = (value: number | null) => (value === null ? '—' : value.toFixed(1));
+
+export interface RatingCompanion {
+  userId: string;
+  /** Server nickname, or null when the member has left. */
+  userName: string | null;
+  /** false after /rating unregister; the reviews are kept. */
+  active: boolean;
+  /** Place in /rating rank, or null when not ranked. */
+  rank: number | null;
+  /** Reviews that count (removed ones are left out). */
+  reviews: number;
+  /** Averages; null without reviews. */
+  score: number | null;
+  skill: number | null;
+  attitude: number | null;
+  interaction: number | null;
+  /** The companion's card post. */
+  cardUrl: string;
+}
+export interface RatingReview {
+  id: number;
+  /** The real reviewer, for anonymous reviews too: /rating view shows admins the same. */
+  reviewerId: string;
+  reviewerName: string | null;
+  anonymous: boolean;
+  score: number;
+  skill: number;
+  attitude: number;
+  interaction: number;
+  /** Empty string when none was written. */
+  comment: string;
+  createdAt: string;
+}
+/** /rating view: one companion and their reviews, newest first. */
+export interface RatingCompanionReviews extends Page<RatingReview> {
+  companion: RatingCompanion;
+}
+
 // ---- Discord ------------------------------------------------------------------------------------
 /** Discord allows a channel to be renamed about twice per 10 minutes. */
 export const CHANNEL_RENAME_LIMIT = { count: 2, windowSeconds: 600 };
