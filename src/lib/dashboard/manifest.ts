@@ -1,7 +1,7 @@
 import manifest from '../../data/features.json';
 
 export type Scope = 'global' | 'optional' | 'custom' | 'owner';
-export type Tab = 'overview' | 'settings' | 'layout' | 'data' | 'advanced';
+export type Tab = 'overview' | 'settings' | 'layout' | 'manage' | 'data' | 'advanced';
 export type SettingType =
   | 'boolean' | 'number' | 'text' | 'textarea'
   | 'select' | 'channel' | 'channels' | 'role' | 'roles' | 'color'
@@ -72,6 +72,7 @@ export const ON_HOLD = { tabs: ['layout'] as Tab[], templates: true };
 /** Standard tab order and labels; a feature shows only the tabs its manifest lists. */
 export const tabs: { id: Tab; label: string; stage: number }[] = [
   { id: 'overview', label: '概要', stage: 2 },
+  { id: 'manage', label: '管理', stage: 5 },
   { id: 'settings', label: '設定', stage: 3 },
   { id: 'layout', label: '訊息樣式', stage: 4 },
   { id: 'data', label: '資料', stage: 5 },
@@ -90,10 +91,10 @@ export const featureTabs = (feature: Feature) =>
 
 /** Stage the dashboard has reached: tabs from later stages show "即將推出". */
 export const CURRENT_STAGE = 3;
-/** Stage 5 ships the data tabs in batches: these features' data tabs are ready. */
+/** Stage 5 ships the manage (things to act on) and data (records to look up) tabs in batches: ready for these features. */
 export const DATA_READY = new Set(['reaction', 'live', 'lottery', 'weapon', 'ticket', 'ticket-v2', 'customer', 'wallet', 'giveaway', 'rating']);
 export const isTabReady = (feature: Feature, tab: Tab) =>
-  tab === 'data'
+  tab === 'manage' || tab === 'data'
     ? DATA_READY.has(feature.id)
     : (tabs.find((item) => item.id === tab)?.stage ?? Infinity) <= CURRENT_STAGE
       && (tab !== 'settings' || Boolean(feature.settings?.length));

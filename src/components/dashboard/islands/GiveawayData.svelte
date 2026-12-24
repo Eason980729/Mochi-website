@@ -1,12 +1,11 @@
 <script lang="ts">
   /**
-   * 抽獎系統 (/giveaway): every giveaway, one giveaway's details, winners and tickets, plus cancelling
-   * and drawing early. Creating, editing and rerolling stay commands (spec §6). Unrelated to /lottery.
+   * 抽獎系統 (/giveaway) records, view only: every giveaway, and one giveaway's details, winners and
+   * tickets. Actions are on the manage tab (GiveawayManage). Unrelated to /lottery.
    */
-  import { onDestroy } from 'svelte';
-  import ConfirmDialog from '../data/ConfirmDialog.svelte';
+  import { onMount } from 'svelte';
   import Pager from '../data/Pager.svelte';
-  import { formatTime, getJson, sendJson } from '../../../lib/dashboard/client';
+  import { formatTime, getJson } from '../../../lib/dashboard/client';
   import {
     GIVEAWAY_ENTRY_LABELS, GIVEAWAY_STATUS_LABELS, giveawayTicket,
     type GiveawayDetail, type GiveawaySummary, type GiveawayTicket, type GiveawayWinner, type Page,
@@ -17,8 +16,9 @@
     initial: Page<GiveawaySummary>;
     channels: { id: string; name: string }[];
     roles: { id: string; name: string }[];
+    manageUrl: string;
   }
-  let { guildId, initial, channels, roles }: Props = $props();
+  let { guildId, initial, channels, roles, manageUrl }: Props = $props();
 
   const api = `/api/guilds/${guildId}/data/giveaway/giveaways`;
   let list = $state<Page<GiveawaySummary>>(initial);
@@ -38,16 +38,6 @@
   let tickets = $state<Page<GiveawayTicket> | null>(null);
   let ticketsError = $state<string | null>(null);
   let ticketQuery = $state('');
-
-  let action = $state<'cancel' | 'draw' | null>(null);
-  let busy = $state(false);
-  let actionError = $state<string | null>(null);
-  let message = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
-  /** The bot draws in the background; the page asks for the result for a while, then stops. */
-  const POLL_MS = 3000;
-  const POLL_LIMIT = 40;
-  let watching = $state(false);
-  let poll: ReturnType<typeof setTimeout> | undefined;
 
   const kindLabel = (item: GiveawaySummary) => (item.kind === 'raffle' ? '號碼牌抽獎' : item.entryMode ? GIVEAWAY_ENTRY_LABELS[item.entryMode] : '抽獎');
   const channelName = (id: string) => { const name = channels.find((channel) => channel.id === id)?.name; return name ? `#${name}` : '已刪除的頻道'; };
@@ -92,98 +82,27 @@
     detail = null; detailError = null;
     tickets = null; ticketsError = null; ticketQuery = '';
     ticketRequest += 1;
-    message = null;
-    stopWatching();
-    if (item.kind === 'raffle') void loadTickets(1);
-    await loadDetail();
-  }
-  /** Reads the open giveaway again. False when it failed or something newer replaced it. */
-  async function loadDetail() {
-    if (!selected) return false;
     const request = ++detailRequest;
-    const response = await getJson<GiveawayDetail>(`${api}/${selected.number}`);
-    if (request !== detailRequest) return false;
-    if (response.ok) { detail = response.data; detailError = null; } else if (!detail) detailError = response.message;
-    else message = { kind: 'error', text: response.message };
-    return response.ok;
+    if (item.kind === 'raffle') void loadTickets(1);
+    const response = await getJson<GiveawayDetail>(`${api}/${item.number}`);
+    if (request !== detailRequest) return;
+    if (response.ok) detail = response.data; else detailError = response.message;
   }
-
-  function stopWatching() {
-    clearTimeout(poll);
-    watching = false;
-  }
-  function watchDraw(left = POLL_LIMIT) {
-    clearTimeout(poll);
-    watching = left > 0;
-    if (!watching) {
-      message = { kind: 'success', text: '還在開獎。完成後 Mochi 會私訊通知你，也可以稍後重新整理。' };
-      return;
-    }
-    poll = setTimeout(async () => {
-      const number = selected?.number;
-      const ok = await loadDetail();
-      if (!watching || selected?.number !== number) return;
-      if (ok && detail && detail.status !== 'scheduled' && detail.status !== 'drawing') {
-        stopWatching();
-        message = { kind: 'success', text: detail.status === 'ended' ? '開獎完成。' : '這場抽獎已取消。' };
-        if (detail.kind === 'raffle') void loadTickets(tickets?.page ?? 1);
-      } else watchDraw(left - 1);
-    }, POLL_MS);
-  }
-  onDestroy(stopWatching);
-
-  async function refresh() {
-    busy = true; message = null;
-    if (await loadDetail() && selected?.kind === 'raffle') void loadTickets(tickets?.page ?? 1);
-    busy = false;
-  }
-  /** Reads the latest numbers first, so the confirmation shows who takes part right now. */
-  async function ask(next: 'cancel' | 'draw') {
-    await refresh();
-    if (!detail || message) return;
-    if (detail.status !== 'scheduled') { message = { kind: 'error', text: `抽獎 #${detail.number} 已開獎或已取消。` }; return; }
-    actionError = null;
-    action = next;
-  }
-  async function cancelGiveaway() {
-    if (!detail) return;
-    busy = true; actionError = null;
-    const response = await sendJson<GiveawayDetail>('POST', `${api}/${detail.number}/cancel`);
-    busy = false;
-    if (!response.ok) { actionError = response.message; void loadDetail(); return; }
-    detailRequest += 1;
-    detail = response.data;
-    action = null;
-    message = { kind: 'success', text: `抽獎 #${detail.number} 已取消。` };
-  }
-  async function draw(retry: boolean) {
-    if (!detail) return;
-    const { number } = detail;
-    busy = true; actionError = null; message = null;
-    const response = await sendJson<{ started: true }>('POST', `${api}/${number}/draw`, { retry });
-    busy = false;
-    if (selected?.number !== number) return; // went back while a retry was being sent
-    if (!response.ok) {
-      if (action) actionError = response.message; else message = { kind: 'error', text: response.message };
-      void loadDetail();
-      return;
-    }
-    action = null;
-    message = { kind: 'success', text: `抽獎 #${number} 開始開獎，完成後 Mochi 會私訊通知你。` };
-    watchDraw();
-  }
-  const facts = (item: GiveawayDetail) => [
-    `抽獎 #${item.number}「${item.title}」`,
-    [item.entryCount !== null && `目前 ${item.entryCount.toLocaleString('en-US')} 人參加`, item.ticketCount !== null && `已發 ${item.ticketCount.toLocaleString('en-US')} 張號碼牌`,
-      `預定開獎 ${formatTime(item.endAt)}`].filter(Boolean).join('；') + '。',
-  ];
   function back() {
-    stopWatching();
     detailRequest += 1;
     ticketRequest += 1;
     selected = null;
     void load(list.page);
   }
+  /** The manage tab links to one giveaway as "#31". */
+  onMount(async () => {
+    const number = /^#(\d{1,15})$/.exec(location.hash)?.[1];
+    if (!number) return;
+    history.replaceState(null, '', location.pathname);
+    const response = await getJson<GiveawayDetail>(`${api}/${number}`);
+    if (selected) return;
+    if (response.ok) void open(response.data); else error = response.message;
+  });
 </script>
 
 {#snippet member(userId: string, name: string | null, fallback: string | null = null)}
@@ -203,21 +122,8 @@
     <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
       <h2 id="giveaway-title" class="min-w-0 text-xl font-semibold break-words">#{current.number} {current.title}</h2>
       <span class={['rounded-full px-2 text-xs', badge(current.status)]}>{GIVEAWAY_STATUS_LABELS[current.status]}</span>
-      {#if detail && !watching}
-        <div class="flex flex-wrap gap-2 sm:ml-auto">
-          {#if detail.status === 'scheduled'}
-            <button type="button" class="min-h-10 rounded-md border border-control px-4 text-sm hover:bg-subtle disabled:opacity-40" disabled={busy} onclick={() => ask('draw')}>提前開獎</button>
-            <button type="button" class="min-h-10 rounded-md border border-control px-4 text-sm text-danger hover:bg-subtle disabled:opacity-40" disabled={busy} onclick={() => ask('cancel')}>取消抽獎</button>
-          {:else if detail.status === 'drawing'}
-            <button type="button" class="min-h-10 rounded-md border border-control px-4 text-sm hover:bg-subtle disabled:opacity-40" disabled={busy} onclick={refresh}>重新整理</button>
-            <button type="button" class="min-h-10 rounded-md border border-control px-4 text-sm hover:bg-subtle disabled:opacity-40" disabled={busy} onclick={() => draw(true)}>重試開獎</button>
-          {/if}
-        </div>
-      {/if}
+      {#if current.status === 'scheduled' || current.status === 'drawing'}<a class="inline-flex min-h-10 items-center text-sm text-link hover:underline sm:ml-auto" href={manageUrl}>前往管理</a>{/if}
     </div>
-    <p class={['text-sm', message && 'mb-4']} role="status" aria-live="polite">
-      {#if message}<span class={message.kind === 'error' ? 'text-danger' : 'text-accent'}>{message.text}</span>{/if}
-    </p>
     {#if detailError}<p class="text-sm text-danger" role="alert">{detailError}</p>
     {:else if !detail}<p class="text-sm text-muted" role="status">載入中…</p>
     {:else}
@@ -246,7 +152,7 @@
     {@const drawn = detail.status === 'ended' || detail.status === 'drawing'}
     <section class="mb-4 rounded-lg border border-line bg-surface p-5 sm:p-6" aria-labelledby="giveaway-prizes">
       <h3 id="giveaway-prizes" class="mb-3 font-semibold">{drawn ? '得獎名單' : '獎項'}</h3>
-      {#if detail.status === 'drawing'}<p class="mb-3 text-sm text-muted">正在開獎，名單可能還沒有在 Discord 公布。Mochi 開獎失敗時會自動重試；如果一直停在這裡，可以按「重試開獎」。</p>{/if}
+      {#if detail.status === 'drawing'}<p class="mb-3 text-sm text-muted">正在開獎，名單可能還沒有在 Discord 公布。</p>{/if}
       <ul class="divide-y divide-line">
         {#each detail.prizes as prize, index (index)}
           <li class="py-3 first:pt-0 last:pb-0">
@@ -355,11 +261,4 @@
   </section>
 {/if}
 
-<ConfirmDialog open={action === 'draw'} title="確定要提前開獎嗎？" confirmLabel="立即開獎" cancelLabel="返回" busyLabel="正在開始…"
-  lines={detail ? [...facts(detail), '開獎後無法復原，也不能再參加或發號碼牌。Mochi 會在 Discord 公布結果。'] : []}
-  {busy} error={actionError} onconfirm={() => draw(false)} oncancel={() => (action = null)} />
-<ConfirmDialog open={action === 'cancel'} title="確定要取消抽獎嗎？" confirmLabel="取消抽獎" cancelLabel="返回" busyLabel="正在取消…"
-  lines={detail ? [...facts(detail), '取消後無法復原，也不會抽出得獎者。'] : []}
-  {busy} error={actionError} onconfirm={cancelGiveaway} oncancel={() => (action = null)} />
-
-<p class="mt-3 text-xs text-label">建立、修改、重抽與發放號碼牌請使用 <code class="font-mono">/giveaway</code> 指令，<a class="text-link hover:underline" href="/docs/commands/giveaway">查看指令參考</a>。</p>
+<p class="mt-3 text-xs text-label">提前開獎與取消在<a class="text-link hover:underline" href={manageUrl}>管理</a>分頁；建立、修改、重抽與發放號碼牌請使用 <code class="font-mono">/giveaway</code> 指令，<a class="text-link hover:underline" href="/docs/commands/giveaway">查看指令參考</a>。</p>

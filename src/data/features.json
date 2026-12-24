@@ -45,7 +45,7 @@
       "scope": "global",
       "tabs": [
         "overview",
-        "data",
+        "manage",
         "layout"
       ],
       "status": "available",
@@ -184,6 +184,7 @@
       "scope": "optional",
       "tabs": [
         "overview",
+        "manage",
         "settings",
         "data",
         "layout"
@@ -261,6 +262,7 @@
       "scope": "optional",
       "tabs": [
         "overview",
+        "manage",
         "data"
       ],
       "description": "用按鈕、反應、身分組或號碼牌舉辦抽獎，時間到自動開獎並公布得獎者。",
@@ -279,8 +281,8 @@
       "scope": "custom",
       "tabs": [
         "overview",
+        "manage",
         "settings",
-        "data",
         "layout"
       ],
       "description": "主播在 YouTube、Twitch 或 TikTok 開台時發送通知。",
@@ -309,6 +311,7 @@
       "scope": "custom",
       "tabs": [
         "overview",
+        "manage",
         "data",
         "layout"
       ],
@@ -321,6 +324,7 @@
       "scope": "custom",
       "tabs": [
         "overview",
+        "manage",
         "settings",
         "data"
       ],
@@ -370,8 +374,8 @@
       "scope": "custom",
       "tabs": [
         "overview",
-        "settings",
-        "data"
+        "manage",
+        "settings"
       ],
       "description": "讀取派單明細頻道的訊息，統計客戶累積消費與 VIP 等級。",
       "settings": [

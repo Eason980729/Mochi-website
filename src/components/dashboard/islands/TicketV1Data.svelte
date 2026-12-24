@@ -9,13 +9,16 @@
   interface Props {
     guildId: string;
     initial: Page<TicketV1>;
+    /** manage: open tickets with actions; data: every ticket, to look up and download. */
+    mode: 'manage' | 'data';
+    manageUrl: string;
   }
-  let { guildId, initial }: Props = $props();
+  let { guildId, initial, mode, manageUrl }: Props = $props();
 
   const api = `/api/guilds/${guildId}/data/ticket/tickets`;
   let result = $state<Page<TicketV1>>(initial);
   let query = $state('');
-  let status = $state('');
+  let status = $state(mode === 'manage' ? 'open' : '');
   let loading = $state(false);
   let message = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
   let renaming = $state<number | null>(null);
@@ -24,13 +27,14 @@
   let closeError = $state<string | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  async function load(page = result.page) {
+  async function load(page = result.page): Promise<void> {
     loading = true;
     const params = new URLSearchParams({ page: String(page) });
     if (query.trim()) params.set('q', query.trim());
     if (status) params.set('status', status);
     const response = await getJson<Page<TicketV1>>(`${api}?${params}`);
     loading = false;
+    if (response.ok && page > 1 && response.data.items.length === 0) return load(page - 1); // the last one here was just closed
     if (response.ok) result = response.data; else message = { kind: 'error', text: response.message };
   }
   const search = () => { clearTimeout(timer); timer = setTimeout(() => load(1), 250); };
@@ -59,8 +63,8 @@
       return;
     }
     if (!response.ok) { closeError = response.message; return; }
-    replace(response.data);
     closing = null;
+    void load();
     message = { kind: 'success', text: `客服單 ${ticketId(ticket.number)} 已備份為 CSV，頻道已刪除。` };
   }
 
@@ -73,13 +77,13 @@
 
 <section aria-labelledby="tickets-v1-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
   <div class="mb-4 flex flex-wrap items-center gap-3">
-    <h2 id="tickets-v1-heading" class="mr-auto text-lg font-semibold">客服單紀錄</h2>
-    <label>
+    <h2 id="tickets-v1-heading" class="mr-auto text-lg font-semibold">{mode === 'manage' ? '開啟中的客服單' : '客服單紀錄'}</h2>
+    {#if mode === 'data'}<label>
       <span class="sr-only">狀態</span>
       <select bind:value={status} onchange={() => load(1)} class="min-h-10 rounded-md border border-control bg-surface px-3 text-sm">
         <option value="">全部狀態</option><option value="open">開啟中</option><option value="closed">已關閉</option>
       </select>
-    </label>
+    </label>{/if}
     <label class="w-full sm:w-64">
       <span class="sr-only">搜尋客服單</span>
       <input type="search" bind:value={query} oninput={search} maxlength="50" placeholder="編號、成員名稱或 ID、客服需求"
@@ -110,7 +114,9 @@
             </p>
           </div>
           <div class="flex flex-wrap gap-1">
-            {#if ticket.status === 'open'}
+            {#if ticket.status === 'open' && mode === 'data'}
+              <a class="inline-flex min-h-10 items-center px-2 text-sm text-link hover:underline" href={manageUrl}>前往管理</a>
+            {:else if ticket.status === 'open'}
               <button type="button" class="min-h-10 rounded-md border border-control px-3 text-sm hover:bg-subtle disabled:opacity-40" disabled={!ticket.channelName}
                 aria-expanded={renaming === ticket.number} onclick={() => (renaming = renaming === ticket.number ? null : ticket.number)}>重新命名</button>
               <button type="button" class="min-h-10 rounded-md px-3 text-sm text-danger hover:bg-subtle" onclick={() => { closeError = null; closing = ticket; }}>關閉</button>
@@ -127,17 +133,17 @@
         {/if}
       </li>
     {:else}
-      <li class="py-6 text-center text-muted">{query || status ? '找不到符合條件的客服單。' : '還沒有客服單。'}</li>
+      <li class="py-6 text-center text-muted">{query || (mode === 'data' && status) ? '找不到符合條件的客服單。' : mode === 'manage' ? '目前沒有開啟中的客服單。' : '還沒有客服單。'}</li>
     {/each}
   </ul>
   <Pager page={result.page} pages={Math.ceil(result.total / result.pageSize)} total={result.total} label="客服單" onchange={(next) => load(next)} />
-  <p class="mt-3 text-xs text-label">CSV＝<code class="font-mono">/ticket csv</code>，在關閉時備份；關閉＝<code class="font-mono">/ticket close</code>。開單表單與面板只能在 Discord 裡操作。</p>
+  <p class="mt-3 text-xs text-label">{#if mode === 'manage'}關閉＝<code class="font-mono">/ticket close</code>，會先備份 CSV，之後可在「資料」分頁下載。{:else}CSV＝<code class="font-mono">/ticket csv</code>，在關閉時備份。{/if}開單表單與面板只能在 Discord 裡操作。</p>
 </section>
 
 <ConfirmDialog open={Boolean(closing)} title={`關閉客服單 ${closing ? ticketId(closing.number) : ''}？`} confirmLabel="備份並關閉"
   lines={[
     `會先備份 CSV，然後刪除頻道${closing?.channelName ? ` #${closing.channelName}` : ''}，無法復原。`,
     `開單者：${closing?.ownerName ?? '已離開的成員'}；客服需求：${closing?.requirement || '未記錄需求'}。`,
-    '關閉後可以在這裡下載 CSV。對應指令 /ticket close。',
+    '關閉後可以在「資料」分頁下載 CSV。對應指令 /ticket close。',
   ]}
   busy={closeBusy} busyLabel="正在備份對話紀錄…" error={closeError} oncancel={() => (closing = null)} onconfirm={close} />

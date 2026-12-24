@@ -10,6 +10,7 @@ import TicketV1Data from '../../../../components/dashboard/islands/TicketV1Data.
 import TicketV2Data from '../../../../components/dashboard/islands/TicketV2Data.svelte';
 import CustomerData from '../../../../components/dashboard/islands/CustomerData.svelte';
 import GiveawayData from '../../../../components/dashboard/islands/GiveawayData.svelte';
+import GiveawayManage from '../../../../components/dashboard/islands/GiveawayManage.svelte';
 import RatingData from '../../../../components/dashboard/islands/RatingData.svelte';
 import WalletData from '../../../../components/dashboard/islands/WalletData.svelte';
 import type { Customer, GiveawaySummary, ImportJob, LiveData as LiveRecords, LotteryData as LotteryRecords, Page, RatingCompanion, ReactionPanel, TicketV1, TicketV2, TicketV2Buttons, WalletBalance, WeaponCode } from '../../../../lib/dashboard/data';
@@ -26,6 +27,10 @@ const context = await loadGuildContext(Astro);
 // Only features this guild can use (Global or bound) and tabs the manifest lists.
 const feature = context?.features.find((item) => item.id === Astro.params.featureId);
 const visibleTabs = feature ? featureTabs(feature) : [];
+// Features whose content is all manageable used to have it on the data tab: keep those links working.
+if (context && feature && Astro.params.tab === 'data' && !feature.tabs.includes('data') && feature.tabs.includes('manage')) {
+  return Astro.redirect(`/dashboard/${context.guild.id}/${feature.id}/manage`);
+}
 const tab = visibleTabs.find((item) => item.id === Astro.params.tab);
 if (!context || !feature || !tab) return Astro.rewrite(NOT_FOUND);
 
@@ -67,25 +72,32 @@ if (ready && tab.id === 'settings') {
     roles: roles.filter((role) => isAssignableRole(role, guild.id)).sort((a, b) => b.position - a.position).map(({ id, name, color }) => ({ id, name, color })),
   };
 }
-// Data tab: the first view of the feature's records (each list call mirrors a command, spec §7).
+// Manage and data tabs: the first view of the feature's records (each list call mirrors a command, spec §7).
 let records: unknown = null;
 let ticketV2Buttons: TicketV2Buttons | null = null;
 let recordChannels: { id: string; name: string }[] = [];
 let recordRoles: { id: string; name: string; color: number; manageable: boolean }[] = [];
 let customerExtra: { job: ImportJob | null; orderChannelId: string | null; textChannels: { id: string; name: string }[] } | null = null;
-if (ready && tab.id === 'data') {
+const managing = tab.id === 'manage';
+let drawing: unknown = null;
+if (ready && (managing || tab.id === 'data')) {
   const paths: Record<string, string> = {
     reaction: '/reaction/panels', live: '/live/streamers', lottery: '/lottery', weapon: '/weapon/codes',
     ticket: '/ticket/tickets', 'ticket-v2': '/ticket-v2/tickets', customer: '/customer/customers',
     wallet: '/wallet/balances', giveaway: '/giveaway/giveaways', rating: '/rating/companions',
   };
-  const [data, channels, roles, buttons] = await Promise.all([
-    api.data(user.id, guild.id, 'GET', paths[feature.id]),
+  // The manage tab lists only what is still open.
+  const list = (status?: string) => api.data(user.id, guild.id, 'GET', paths[feature.id], undefined, status ? new URLSearchParams({ status }) : undefined);
+  const openStatus: Record<string, string> = { ticket: 'open', 'ticket-v2': 'open', giveaway: 'scheduled' };
+  const [data, channels, roles, buttons, draws] = await Promise.all([
+    list(managing ? openStatus[feature.id] : undefined),
     api.getChannels(user.id, guild.id),
     ['reaction', 'ticket-v2', 'giveaway'].includes(feature.id) ? api.getRoles(user.id, guild.id) : Promise.resolve([]),
-    feature.id === 'ticket-v2' ? api.data<TicketV2Buttons>(user.id, guild.id, 'GET', '/ticket-v2/buttons') : Promise.resolve(null),
+    managing && feature.id === 'ticket-v2' ? api.data<TicketV2Buttons>(user.id, guild.id, 'GET', '/ticket-v2/buttons') : Promise.resolve(null),
+    managing && feature.id === 'giveaway' ? list('drawing') : Promise.resolve(null),
   ]);
   records = data;
+  drawing = draws;
   ticketV2Buttons = buttons;
   if (feature.id === 'customer') {
     const [job, values] = await Promise.all([
@@ -99,11 +111,27 @@ if (ready && tab.id === 'data') {
   recordRoles = roles.filter((role) => role.id !== guild.id).sort((a, b) => b.position - a.position)
     .map(({ id, name, color, manageable }) => ({ id, name, color, manageable }));
 }
+const manageDescriptions: Record<string, string> = {
+  reaction: '新增、移除身分組按鈕，或刪除面板。',
+  live: '新增、移除主播，立即檢查或補發通知。',
+  customer: '查詢與調整客戶、審核未綁定帳號、處理解析錯誤、匯入與清除。',
+  giveaway: '提前開獎、取消抽獎，或重試卡住的開獎。',
+  lottery: '建立抽獎池、調整獎項、停止進行中的場次。',
+  ticket: '重新命名或關閉開啟中的客服單。',
+  'ticket-v2': '調整面板按鈕，重新命名或關閉開啟中的客服單。',
+};
+const dataDescriptions: Record<string, string> = {
+  giveaway: '所有抽獎、得獎名單與號碼牌。',
+  lottery: '所有場次與抽獎紀錄。',
+  ticket: '所有客服單，下載已關閉的 CSV。',
+  'ticket-v2': '所有客服單，下載已關閉的 CSV。',
+};
 const descriptions: Record<string, string> = {
   overview: '這個功能目前的設定狀態。',
   settings: '頻道、身分組與各項數值設定。',
   layout: '用模板或直接編輯，調整這個功能送出的訊息樣式。',
-  data: '管理這個功能的內容與紀錄。',
+  manage: manageDescriptions[feature.id],
+  data: dataDescriptions[feature.id] ?? '查看這個功能的紀錄。',
   advanced: '比較少用到的進階選項。',
 };
 ---
@@ -130,7 +158,7 @@ const descriptions: Record<string, string> = {
           {visibleTabs.map((item) => (
             <li>
               <a href={`${base}/${item.id}`} aria-current={item.id === tab.id ? 'page' : undefined}
-                class:list={['-mb-px inline-flex min-h-11 items-center border-b-2 px-4 text-sm',
+                class:list={['inline-flex min-h-11 items-center border-b-2 px-4 text-sm',
                   item.id === tab.id ? 'border-ink font-semibold text-ink' : 'border-transparent text-muted hover:text-ink']}>
                 {item.label}
               </a>
@@ -169,7 +197,7 @@ const descriptions: Record<string, string> = {
           </section>
           {otherTabs.length > 0 && (
             <section aria-labelledby="tabs-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
-              <h2 id="tabs-heading" class="mb-4 text-xl">其他設定</h2>
+              <h2 id="tabs-heading" class="mb-4 text-xl">其他分頁</h2>
               <ul class="space-y-2">
                 {otherTabs.map((item) => (
                   <li>
@@ -208,12 +236,13 @@ const descriptions: Record<string, string> = {
         <div class="max-w-5xl">
           {feature.id === 'reaction' && <ReactionData client:only="svelte" guildId={guild.id} initial={records as ReactionPanel[]} channels={recordChannels} roles={recordRoles}><p slot="fallback" class="text-muted">載入中…</p></ReactionData>}
           {feature.id === 'live' && <LiveData client:only="svelte" guildId={guild.id} initial={records as LiveRecords} channels={recordChannels} settingsUrl={`${base}/settings`}><p slot="fallback" class="text-muted">載入中…</p></LiveData>}
-          {feature.id === 'lottery' && <LotteryData client:only="svelte" guildId={guild.id} initial={records as LotteryRecords} channels={recordChannels}><p slot="fallback" class="text-muted">載入中…</p></LotteryData>}
-          {feature.id === 'ticket' && <TicketV1Data client:only="svelte" guildId={guild.id} initial={records as Page<TicketV1>}><p slot="fallback" class="text-muted">載入中…</p></TicketV1Data>}
+          {feature.id === 'lottery' && <LotteryData client:only="svelte" guildId={guild.id} initial={records as LotteryRecords} channels={recordChannels} mode={managing ? 'manage' : 'data'} manageUrl={`${base}/manage`}><p slot="fallback" class="text-muted">載入中…</p></LotteryData>}
+          {feature.id === 'ticket' && <TicketV1Data client:only="svelte" guildId={guild.id} initial={records as Page<TicketV1>} mode={managing ? 'manage' : 'data'} manageUrl={`${base}/manage`}><p slot="fallback" class="text-muted">載入中…</p></TicketV1Data>}
           {feature.id === 'customer' && customerExtra && <CustomerData client:only="svelte" guildId={guild.id} initial={records as Page<Customer>} initialJob={customerExtra.job} channels={customerExtra.textChannels} orderChannelId={customerExtra.orderChannelId}><p slot="fallback" class="text-muted">載入中…</p></CustomerData>}
-          {feature.id === 'ticket-v2' && ticketV2Buttons && <TicketV2Data client:only="svelte" guildId={guild.id} initialButtons={ticketV2Buttons} initialTickets={records as Page<TicketV2>} roles={recordRoles}><p slot="fallback" class="text-muted">載入中…</p></TicketV2Data>}
+          {feature.id === 'ticket-v2' && <TicketV2Data client:only="svelte" guildId={guild.id} initialButtons={ticketV2Buttons} initialTickets={records as Page<TicketV2>} roles={recordRoles} mode={managing ? 'manage' : 'data'} manageUrl={`${base}/manage`}><p slot="fallback" class="text-muted">載入中…</p></TicketV2Data>}
           {feature.id === 'weapon' && <WeaponData client:only="svelte" guildId={guild.id} initial={records as Page<WeaponCode>}><p slot="fallback" class="text-muted">載入中…</p></WeaponData>}
-          {feature.id === 'giveaway' && <GiveawayData client:only="svelte" guildId={guild.id} initial={records as Page<GiveawaySummary>} channels={recordChannels} roles={recordRoles}><p slot="fallback" class="text-muted">載入中…</p></GiveawayData>}
+          {feature.id === 'giveaway' && managing && <GiveawayManage client:only="svelte" guildId={guild.id} initialDrawing={drawing as Page<GiveawaySummary>} initialScheduled={records as Page<GiveawaySummary>} channels={recordChannels} dataUrl={`${base}/data`}><p slot="fallback" class="text-muted">載入中…</p></GiveawayManage>}
+          {feature.id === 'giveaway' && !managing && <GiveawayData client:only="svelte" guildId={guild.id} initial={records as Page<GiveawaySummary>} channels={recordChannels} roles={recordRoles} manageUrl={`${base}/manage`}><p slot="fallback" class="text-muted">載入中…</p></GiveawayData>}
           {feature.id === 'rating' && <RatingData client:only="svelte" guildId={guild.id} initial={records as Page<RatingCompanion>}><p slot="fallback" class="text-muted">載入中…</p></RatingData>}
           {feature.id === 'wallet' && <WalletData client:only="svelte" guildId={guild.id} initial={records as Page<WalletBalance>}><p slot="fallback" class="text-muted">載入中…</p></WalletData>}
         </div>

@@ -11,8 +11,11 @@
     guildId: string;
     initial: LotteryData;
     channels: { id: string; name: string }[];
+    /** manage: pools, prizes and running sessions; data: every session and its draw records. */
+    mode: 'manage' | 'data';
+    manageUrl: string;
   }
-  let { guildId, initial, channels }: Props = $props();
+  let { guildId, initial, channels, mode, manageUrl }: Props = $props();
 
   let data = $state<LotteryData>(initial);
   let busy = $state(false);
@@ -24,7 +27,7 @@
   let poolQuery = $state('');
   let poolPage = $state(1);
   let sessionQuery = $state('');
-  let sessionStatus = $state('');
+  let sessionStatus = $state(mode === 'manage' ? 'active' : '');
   let sessionPage = $state(1);
   /** Records of the session that is open, loaded a page at a time (/lottery records). */
   let records = $state<{ sessionId: number; page: Page<LotteryRecord> | null; error: string | null } | null>(null);
@@ -86,7 +89,7 @@
 </p>
 
 <div class="space-y-6">
-  <section aria-labelledby="pools-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
+  {#if mode === 'manage'}<section aria-labelledby="pools-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <h2 id="pools-heading" class="mr-auto text-lg font-semibold">抽獎池</h2>
       <label class="w-full sm:w-56">
@@ -155,18 +158,18 @@
     </div>
     <Pager page={pools.page} pages={pools.pages} total={pools.total} label="抽獎池" onchange={(next) => (poolPage = next)} />
     <p class="mt-3 text-xs text-label">獎項對應 <code class="font-mono">/lottery pool manage</code>（只能新增或移除，沒有修改權重）。發布抽獎請在頻道裡用 <code class="font-mono">/lottery start</code>。</p>
-  </section>
+  </section>{/if}
 
   <section aria-labelledby="sessions-heading" class="rounded-lg border border-line bg-surface p-5 sm:p-6">
     <div class="mb-4 flex flex-wrap items-center gap-3">
-      <h2 id="sessions-heading" class="mr-auto text-lg font-semibold">抽獎場次</h2>
-      <label>
+      <h2 id="sessions-heading" class="mr-auto text-lg font-semibold">{mode === 'manage' ? '進行中的場次' : '抽獎場次'}</h2>
+      {#if mode === 'data'}<label>
         <span class="sr-only">狀態</span>
         <select bind:value={sessionStatus} onchange={() => (sessionPage = 1)} class="min-h-10 rounded-md border border-control bg-surface px-3 text-sm">
           <option value="">全部狀態</option>
           {#each Object.entries(statusLabel) as [value, label]}<option {value}>{label}</option>{/each}
         </select>
-      </label>
+      </label>{/if}
       <label class="w-full sm:w-48">
         <span class="sr-only">搜尋場次</span>
         <input type="search" bind:value={sessionQuery} oninput={() => (sessionPage = 1)} placeholder="搜尋編號、抽獎池、頻道"
@@ -186,9 +189,11 @@
               <p class="text-xs text-label">開始 {formatTime(session.createdAt)}{#if session.endedAt}・結束 {formatTime(session.endedAt)}{/if}</p>
             </div>
             <div class="flex gap-1">
-              <button type="button" class="min-h-10 rounded-md border border-control px-3 text-sm hover:bg-subtle" aria-expanded={records?.sessionId === session.id}
-                onclick={() => openRecords(session)}>{records?.sessionId === session.id ? '收起紀錄' : '抽獎紀錄'}</button>
-              {#if session.status === 'active'}
+              {#if mode === 'data'}<button type="button" class="min-h-10 rounded-md border border-control px-3 text-sm hover:bg-subtle" aria-expanded={records?.sessionId === session.id}
+                onclick={() => openRecords(session)}>{records?.sessionId === session.id ? '收起紀錄' : '抽獎紀錄'}</button>{/if}
+              {#if session.status === 'active' && mode === 'data'}
+                <a class="inline-flex min-h-10 items-center px-2 text-sm text-link hover:underline" href={manageUrl}>前往管理</a>
+              {:else if session.status === 'active'}
                 <button type="button" class="min-h-10 rounded-md px-3 text-sm text-danger hover:bg-subtle disabled:opacity-40" disabled={busy}
                   onclick={() => ask(`停止場次 #${session.id}？`, [`「${session.poolName}」還剩 ${session.drawsRemaining} 抽，停止後成員就不能再抽，無法重新開始。`, '對應指令 /lottery stop，Mochi 會更新場次訊息。'], '停止場次', `/sessions/${session.id}/stop`, 'POST', `已停止場次 #${session.id}。`)}>停止</button>
               {/if}
@@ -216,7 +221,7 @@
           {/if}
         </li>
       {:else}
-        <li class="py-6 text-center text-muted">{data.sessions.length ? '沒有符合條件的場次。' : '還沒有抽獎場次。'}</li>
+        <li class="py-6 text-center text-muted">{mode === 'manage' ? (sessionQuery ? '沒有符合條件的場次。' : '目前沒有進行中的場次。') : data.sessions.length ? '沒有符合條件的場次。' : '還沒有抽獎場次。'}</li>
       {/each}
     </ul>
     <Pager page={sessions.page} pages={sessions.pages} total={sessions.total} label="場次" onchange={(next) => (sessionPage = next)} />
