@@ -1,14 +1,19 @@
 /**
- * Mock of the bot API's /giveaway endpoints (spec §7), read-only. Its own data: nothing is shared
+ * Mock of the bot API's /giveaway endpoints (spec §7). Its own data: nothing is shared
  * with /lottery, a different feature. Server-side only.
  */
 import { BotApiError } from './botApiError';
 import {
-  GIVEAWAY_PAGE_SIZE, giveawayTicket,
+  GIVEAWAY_PAGE_SIZE, GIVEAWAY_STATUS_LABELS, giveawayTicket,
   type GiveawayDetail, type GiveawayPrize, type GiveawaySummary, type GiveawayTicket, type GiveawayWinner, type Page,
 } from './data';
 
-interface MockGiveaway extends GiveawayDetail { tickets: GiveawayTicket[] }
+interface MockGiveaway extends GiveawayDetail {
+  tickets: GiveawayTicket[];
+  /** A running draw finishes at this time; "drawing" without it is a draw that failed. */
+  drawnAt?: number;
+}
+const DRAW_MS = 5000;
 
 const refuse = (reason: string, status = 400) => new BotApiError(reason, status, reason);
 const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
@@ -73,6 +78,27 @@ function store(guildId: string) {
   return stores.get(guildId)!;
 }
 
+function pickWinners(item: MockGiveaway) {
+  const active = item.tickets.filter((ticket) => ticket.status === 'active');
+  for (const prize of item.prizes) {
+    if (prize.winners.length) continue;
+    if (item.kind === 'raffle') {
+      prize.winners = active.splice(0, prize.slots).map((ticket) => {
+        ticket.prizeName = prize.name;
+        return { userId: ticket.userId, userName: ticket.userName, ticketNumber: ticket.number, dmStatus: null };
+      });
+    } else prize.winners = Array.from({ length: prize.slots }, (_, index) => winner(index));
+  }
+}
+/** The bot draws in the background: finish the draws whose time has come. */
+function settle(guildId: string) {
+  for (const item of store(guildId)) {
+    if (item.status !== 'drawing' || !item.drawnAt || item.drawnAt > Date.now()) continue;
+    item.status = 'ended';
+    if (item.dmWinners) for (const prize of item.prizes) for (const entry of prize.winners) entry.dmStatus = 'sent';
+  }
+}
+
 const isOpen = (item: GiveawaySummary) => item.status === 'scheduled' || item.status === 'drawing';
 export const mockGiveawayFacts = (guildId: string) => ({ open: store(guildId).filter(isOpen).length, total: store(guildId).length });
 
@@ -81,7 +107,12 @@ function paginate<T>(all: T[], query: URLSearchParams): Page<T> {
   return { items: all.slice((page - 1) * GIVEAWAY_PAGE_SIZE, page * GIVEAWAY_PAGE_SIZE), total: all.length, page, pageSize: GIVEAWAY_PAGE_SIZE };
 }
 
-export function mockGiveaway(guildId: string, route: string, parts: string[], query: URLSearchParams): unknown {
+function detailOf({ tickets: _tickets, drawnAt: _drawnAt, ...detail }: MockGiveaway): GiveawayDetail {
+  return detail;
+}
+
+export function mockGiveaway(guildId: string, route: string, parts: string[], body: Record<string, unknown>, query: URLSearchParams): unknown {
+  settle(guildId);
   const q = (query.get('q') ?? '').trim().toLowerCase();
   if (route === 'GET /giveaway/giveaways') { // open ones first (soonest end first), then newest number first
     const status = query.get('status');
@@ -94,8 +125,21 @@ export function mockGiveaway(guildId: string, route: string, parts: string[], qu
   const giveaway = store(guildId).find((item) => item.number === Number(parts[2]));
   if (!giveaway) throw refuse(`這個伺服器沒有編號 #${parts[2]} 的抽獎。`, 404);
   if (route === 'GET /giveaway/giveaways/:') { // /giveaway info
-    const { tickets: _tickets, ...detail } = giveaway;
-    return detail;
+    return detailOf(giveaway);
+  }
+  if (route === 'POST /giveaway/giveaways/:/cancel') { // /giveaway cancel
+    if (giveaway.status !== 'scheduled') throw refuse(`抽獎 #${giveaway.number} 已開獎或已取消。`, 409);
+    Object.assign(giveaway, { status: 'cancelled', endedAt: at(0) });
+    return detailOf(giveaway);
+  }
+  if (route === 'POST /giveaway/giveaways/:/draw') { // /giveaway end
+    if (giveaway.status !== (body.retry ? 'drawing' : 'scheduled')) {
+      throw refuse(body.retry ? `抽獎 #${giveaway.number} 目前${GIVEAWAY_STATUS_LABELS[giveaway.status]}。` : `抽獎 #${giveaway.number} 已開獎或已取消。`, 409);
+    }
+    if (giveaway.drawnAt) throw refuse(`抽獎 #${giveaway.number} 正在開獎中。`, 409);
+    Object.assign(giveaway, { status: 'drawing', endedAt: giveaway.endedAt ?? at(0), drawnAt: Date.now() + DRAW_MS });
+    pickWinners(giveaway);
+    return { started: true };
   }
   if (route === 'GET /giveaway/giveaways/:/tickets') { // /giveaway tickets, by number
     if (giveaway.kind !== 'raffle') throw refuse(`抽獎 #${giveaway.number} 不是號碼牌抽獎。`);

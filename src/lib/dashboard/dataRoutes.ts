@@ -127,10 +127,16 @@ export const operations: DataOperation[] = [
   { feature: 'wallet', method: 'GET', pattern: /^\/wallet\/balances$/, command: '/wallet history（列出全部成員的餘額）', query: ['q', 'page'] },
   { feature: 'wallet', method: 'GET', pattern: new RegExp(`^/wallet/members/${ID}/transactions$`), command: '/wallet history', query: ['page'] },
 
-  // ---- giveaway — read-only and admin_only like its commands; unrelated to lottery (spec §6) ----
+  // ---- giveaway — admin_only like its commands; unrelated to lottery (spec §6) ------------------
   { feature: 'giveaway', method: 'GET', pattern: /^\/giveaway\/giveaways$/, command: '/giveaway list（列出全部）', query: ['q', 'status', 'page'], statuses: Object.keys(GIVEAWAY_STATUS_LABELS) },
   { feature: 'giveaway', method: 'GET', pattern: new RegExp(`^/giveaway/giveaways/${ID}$`), command: '/giveaway info' },
   { feature: 'giveaway', method: 'GET', pattern: new RegExp(`^/giveaway/giveaways/${ID}/tickets$`), command: '/giveaway tickets', query: ['q', 'page'] },
+  { feature: 'giveaway', method: 'POST', pattern: new RegExp(`^/giveaway/giveaways/${ID}/cancel$`), command: '/giveaway cancel', validate: () => ({ body: {} }) },
+  {
+    // The status the user confirmed: a first draw needs "scheduled", a retry "drawing" (no confirmation in the command).
+    feature: 'giveaway', method: 'POST', pattern: new RegExp(`^/giveaway/giveaways/${ID}/draw$`), command: '/giveaway end',
+    validate: (body) => check([['retry', typeof body.retry === 'boolean' ? null : '請重新整理後再試一次。']], { retry: body.retry }),
+  },
 
   // ---- rating — read-only. /rating view names anonymous reviewers to admins only, and only they get in here ----
   { feature: 'rating', method: 'GET', pattern: /^\/rating\/companions$/, command: '/rating rank（列出全部陪玩）', query: ['q', 'status', 'page'], statuses: ['active', 'inactive'] },

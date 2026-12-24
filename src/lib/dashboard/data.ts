@@ -169,7 +169,7 @@ export const WALLET_PAGE_SIZE = 25;
 /** Amounts with thousands separators and no currency sign, e.g. 12,345. */
 export const formatWalletAmount = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
-// ---- giveaway (/giveaway list, info, tickets; read-only) — unrelated to lottery ----------------
+// ---- giveaway (/giveaway list, info, tickets, cancel, end) — unrelated to lottery ----------------
 // Times are UTC ISO 8601 from the bot.
 
 export const GIVEAWAY_STATUS_LABELS = { scheduled: '進行中', drawing: '開獎中', ended: '已結束', cancelled: '已取消' } as const;

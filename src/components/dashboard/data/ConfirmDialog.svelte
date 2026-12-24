@@ -10,6 +10,8 @@
     /** What will happen, one paragraph per line. */
     lines: string[];
     confirmLabel: string;
+    /** The button that closes the dialog; change it when "取消" could be mistaken for the action. */
+    cancelLabel?: string;
     typeToConfirm?: string;
     busy?: boolean;
     /** Shown on the confirm button while busy, e.g. "正在備份…". */
@@ -22,7 +24,7 @@
     onconfirm: () => void;
     oncancel: () => void;
   }
-  let { open, title, lines, confirmLabel, typeToConfirm, busy = false, busyLabel = '處理中…', error = null, tone = 'danger', children, onconfirm, oncancel }: Props = $props();
+  let { open, title, lines, confirmLabel, cancelLabel = '取消', typeToConfirm, busy = false, busyLabel = '處理中…', error = null, tone = 'danger', children, onconfirm, oncancel }: Props = $props();
   let dialog: HTMLDialogElement | undefined = $state();
   let typed = $state('');
   const ready = $derived(!busy && (!typeToConfirm || typed.trim() === typeToConfirm));
@@ -52,7 +54,7 @@
     {#if error}<p class="mt-3 text-sm text-danger" role="alert">{error}</p>{/if}
     <div class="mt-6 flex flex-wrap justify-end gap-2">
       <button type="button" class="min-h-11 rounded-md px-4 text-sm text-muted hover:bg-subtle hover:text-ink disabled:opacity-40"
-        disabled={busy} onclick={oncancel}>取消</button>
+        disabled={busy} onclick={oncancel}>{cancelLabel}</button>
       <button type="submit" class={['min-h-11 rounded-md px-5 text-sm font-semibold hover:opacity-90 disabled:opacity-40', tone === 'danger' ? 'bg-danger text-surface' : 'bg-button text-button-text']}
         disabled={!ready}>{busy ? busyLabel : confirmLabel}</button>
     </div>
