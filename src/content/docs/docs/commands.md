@@ -19,6 +19,7 @@ description: 按功能查閱 Mochi 指令，理解參數填寫方式與成員、
 - [音樂播放器](/docs/commands/music)：播放、佇列、模式與固定面板。
 - [客服單系統](/docs/commands/tickets)：面板、表單、客服角色、關閉及紀錄存取。
 - [抽獎系統](/docs/commands/giveaway)：建立抽獎、號碼牌、開獎、重抽及查詢。
+- [Valorant 商店](/docs/commands/valorant)：每日商店、夜市與 Riot 帳號管理。
 
 ### 三角洲行動
 

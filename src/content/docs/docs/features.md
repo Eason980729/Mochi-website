@@ -57,6 +57,12 @@ description: 依用途選擇 Mochi 的功能指南與指令參考。
 
 [參加與舉辦抽獎](/docs/guides/giveaway) · [指令參考](/docs/commands/giveaway)
 
+### Valorant 商店
+
+成員連結自己的 Riot 帳號後，在 Discord 查看每日商店與夜市，最多可連結 5 個帳號。非 Riot Games 官方服務，可能因遊戲改版而暫時無法使用。
+
+[連結帳號與查看商店](/docs/guides/valorant) · [指令參考](/docs/commands/valorant)
+
 <span id="三角洲生產推薦"></span>
 
 ### 特勤處製造
@@ -75,4 +81,4 @@ description: 依用途選擇 Mochi 的功能指南與指令參考。
 
 實際可用的指令與面板以 Discord 內顯示的入口為準，不應僅憑文件名稱推定已啟用。
 
-本手冊涵蓋上述八項功能。特定伺服器的客製化功能不在本手冊的操作範圍內。
+本手冊涵蓋上述九項功能。特定伺服器的客製化功能不在本手冊的操作範圍內。

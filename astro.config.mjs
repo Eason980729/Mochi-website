@@ -78,6 +78,7 @@ export default defineConfig({
             { label: '音樂播放器', slug: 'docs/guides/music' },
             { label: '客服單系統', slug: 'docs/guides/tickets' },
             { label: '抽獎系統', slug: 'docs/guides/giveaway' },
+            { label: 'Valorant 商店', slug: 'docs/guides/valorant' },
             {
               label: '三角洲行動',
               collapsed: true,
@@ -99,6 +100,7 @@ export default defineConfig({
             { label: '音樂播放器', slug: 'docs/commands/music' },
             { label: '客服單系統', slug: 'docs/commands/tickets' },
             { label: '抽獎系統', slug: 'docs/commands/giveaway' },
+            { label: 'Valorant 商店', slug: 'docs/commands/valorant' },
             {
               label: '三角洲行動',
               collapsed: true,

@@ -20,6 +20,8 @@ export const docsPublication: Record<string, PublicationStatus> = {
   'docs/commands/tickets': 'published',
   'docs/guides/giveaway': 'published',
   'docs/commands/giveaway': 'published',
+  'docs/guides/valorant': 'published',
+  'docs/commands/valorant': 'published',
   'docs/guides/ai': 'published',
   'docs/commands/ai': 'published',
   'docs/terms': 'published',

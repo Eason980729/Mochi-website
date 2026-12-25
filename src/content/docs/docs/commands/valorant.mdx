@@ -1,0 +1,108 @@
+---
+title: Valorant 指令參考
+description: 查閱每日商店、夜市與 Riot 帳號管理指令。
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 2
+---
+
+import '../../../../styles/command-reference.css';
+
+<div class="command-reference">
+
+查閱每日商店、夜市與 Riot 帳號管理指令。所有指令都由成員自行使用，不需要管理者權限。
+
+[操作指南](/docs/guides/valorant)
+
+本功能非 Riot Games 官方服務，可能因遊戲改版而暫時無法使用。
+
+<section class="command-block" aria-labelledby="valo-store">
+
+## `/valo store`
+
+查看今天的每日商店。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `show_riot_id` | 選填・布林值 | 是否顯示你的 Riot ID，預設不顯示。 |
+| `account` | 選填・文字 | 要查看的帳號，可從自動完成選擇；不填則使用目前帳號。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>已連結 Riot 帳號；每人每 10 秒可使用一次。</dd></div>
+</dl>
+
+結果會公開發在頻道，列出 4 個造型、價格與刷新時間。連結多個帳號時，訊息下方會有「切換帳號」選單，只有使用指令的人能操作，10 分鐘後自動移除。
+
+</section>
+
+<section class="command-block" aria-labelledby="valo-nightmarket">
+
+## `/valo nightmarket`
+
+查看夜市。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `show_riot_id` | 選填・布林值 | 是否顯示你的 Riot ID，預設不顯示。 |
+| `account` | 選填・文字 | 要查看的帳號，可從自動完成選擇；不填則使用目前帳號。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>已連結 Riot 帳號；每人每 10 秒可使用一次。</dd></div>
+</dl>
+
+結果會公開發在頻道，列出造型、原價、折扣後價格與結束時間。夜市沒有開放時，會顯示現在沒有夜市。
+
+</section>
+
+<section class="command-block" aria-labelledby="valo-login">
+
+## `/valo login`
+
+連結 Riot 帳號，或更新已連結帳號的登入。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>最多連結 5 個帳號。</dd></div>
+</dl>
+
+開啟只有你看得到的帳號面板，選擇 Riot Mobile 或複製網址登入。完成後，這個帳號會設為目前帳號。[登入步驟與安全提醒](/docs/guides/valorant#連結-riot-帳號)
+
+</section>
+
+<section class="command-block" aria-labelledby="valo-accounts">
+
+## `/valo accounts`
+
+管理已連結的 Riot 帳號。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>沒有連結帳號時，會直接開啟新增帳號頁。</dd></div>
+</dl>
+
+面板只有你看得到，可以查看商店、切換目前帳號、新增或移除帳號。從面板查看商店時，結果同樣會公開發在頻道。
+
+</section>
+
+<section class="command-block" aria-labelledby="valo-logout">
+
+## `/valo logout`
+
+移除帳號，並刪除 Mochi 保存的登入資料。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `scope` | 選填・選項 | 「只登出目前帳號」或「全部登出」，預設為只登出目前帳號。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>已連結 Riot 帳號。</dd></div>
+</dl>
+
+送出後立即執行，不會再次確認。回覆只有你看得到；之後要使用需重新登入。
+
+</section>
+
+</div>
