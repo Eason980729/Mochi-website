@@ -169,7 +169,7 @@ export const WALLET_PAGE_SIZE = 25;
 /** Amounts with thousands separators and no currency sign, e.g. 12,345. */
 export const formatWalletAmount = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
-// ---- giveaway (/giveaway list, info, tickets, cancel, end) — unrelated to lottery ----------------
+// ---- giveaway (/giveaway list, info, tickets, cancel, end, edit, reroll) — unrelated to lottery ----------------
 // Times are UTC ISO 8601 from the bot.
 
 export const GIVEAWAY_STATUS_LABELS = { scheduled: '進行中', drawing: '開獎中', ended: '已結束', cancelled: '已取消' } as const;
@@ -178,6 +178,15 @@ export const GIVEAWAY_ENTRY_LABELS = { button: '按鈕報名', reaction: '反應
 export const GIVEAWAY_PAGE_SIZE = 25;
 /** "#0003", the way the bot shows ticket numbers. */
 export const giveawayTicket = (number: number) => `#${String(number).padStart(4, '0')}`;
+
+/** Same limits as the commands (services/giveaway/models.py). */
+export const GIVEAWAY_LIMITS = { title: 100, note: 200, winners: 50, days: 90, prizes: 10, prizeName: 50, slots: 50, totalSlots: 100 } as const;
+/** The bot's end times are Taipei time (UTC+8, no daylight saving) as "2026-12-31T20:00" for a datetime-local field. */
+export const taipeiInput = (iso: string) => new Date(Date.parse(iso) + 8 * 3_600_000).toISOString().slice(0, 16);
+export const taipeiIso = (value: string) => {
+  const time = Date.parse(`${value.slice(0, 16)}:00+08:00`);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+};
 
 export interface GiveawaySummary {
   /** The server's own giveaway number (guild_seq), as the commands take it. */
@@ -196,6 +205,7 @@ export interface GiveawaySummary {
   dmFailures: number;
 }
 export interface GiveawayWinner {
+  id: number;
   userId: string;
   /** Server nickname, or null when the member has left. */
   userName: string | null;
@@ -204,6 +214,7 @@ export interface GiveawayWinner {
   dmStatus: 'sent' | 'failed' | null;
 }
 export interface GiveawayPrize {
+  id: number;
   name: string;
   slots: number;
   /** Current winners only (rerolled ones are left out); empty before the draw. */
@@ -230,6 +241,21 @@ export interface GiveawayDetail extends GiveawaySummary {
   /** Top prize first. */
   prizes: GiveawayPrize[];
 }
+/** /giveaway edit. panelUpdated false: saved, but the Discord message could not be redrawn. */
+export interface GiveawayEditResult { detail: GiveawayDetail; panelUpdated: boolean }
+/** /giveaway reroll. */
+export type GiveawayRerollResult =
+  | {
+    status: 'done'; detail: GiveawayDetail; newWinnerIds: number[];
+    replaced: Pick<GiveawayWinner, 'userId' | 'userName' | 'ticketNumber'>[];
+    /** How many should have been drawn. */
+    wanted: number;
+    announced: boolean; dmFailed: number;
+  }
+  /** Nothing changed: only this many could be drawn, fewer than would be replaced. Ask, then send allowFewer. */
+  | { status: 'shortage'; available: number }
+  /** Still announcing or sending DMs. */
+  | { status: 'running' };
 /** /giveaway tickets, one row per ticket. */
 export interface GiveawayTicket {
   number: number;

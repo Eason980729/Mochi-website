@@ -261,4 +261,4 @@
   </section>
 {/if}
 
-<p class="mt-3 text-xs text-label">提前開獎與取消在<a class="text-link hover:underline" href={manageUrl}>管理</a>分頁；建立、修改、重抽與發放號碼牌請使用 <code class="font-mono">/giveaway</code> 指令，<a class="text-link hover:underline" href="/docs/commands/giveaway">查看指令參考</a>。</p>
+<p class="mt-3 text-xs text-label">修改、開獎、取消與重抽在<a class="text-link hover:underline" href={manageUrl}>管理</a>分頁；建立與發放號碼牌請使用 <code class="font-mono">/giveaway</code> 指令，<a class="text-link hover:underline" href="/docs/commands/giveaway">查看指令參考</a>。</p>

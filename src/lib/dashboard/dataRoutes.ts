@@ -14,7 +14,7 @@ import {
   LIVE_NAME_MAX, LIVE_PLATFORMS, LIVE_URL_MAX, LOTTERY_POOL_NAME_MAX, LOTTERY_PRIZE_NAME_MAX, LOTTERY_WEIGHT_MAX,
   REACTION_EMOJI_MAX, REACTION_LABEL_MAX, WEAPON_TYPES, CHANNEL_NAME_MAX, normalizeName,
   TICKET_V2_BUTTON_NAME_MAX, TICKET_V2_FIELD_NAME_MAX, TICKET_V2_MODES, TICKET_V2_STYLES,
-  CUSTOMER_ALIAS_MAX, CUSTOMER_AMOUNT_MAX, CUSTOMER_REASON_MAX, displayCustomerName, GIVEAWAY_STATUS_LABELS,
+  CUSTOMER_ALIAS_MAX, CUSTOMER_AMOUNT_MAX, CUSTOMER_REASON_MAX, displayCustomerName, GIVEAWAY_LIMITS, GIVEAWAY_STATUS_LABELS,
 } from './data';
 
 export type Method = 'GET' | 'POST' | 'DELETE';
@@ -138,6 +138,22 @@ export const operations: DataOperation[] = [
     validate: (body) => check([['retry', typeof body.retry === 'boolean' ? null : '請重新整理後再試一次。']], { retry: body.retry }),
   },
 
+  {
+    // Only the given fields change, as with the command's options; the picture stays a command.
+    feature: 'giveaway', method: 'POST', pattern: new RegExp(`^/giveaway/giveaways/${ID}/edit$`), command: '/giveaway edit', needsRoles: true,
+    validate: (body, { roles }) => giveawayEditCheck(body, roles),
+  },
+  {
+    feature: 'giveaway', method: 'POST', pattern: new RegExp(`^/giveaway/giveaways/${ID}/reroll$`), command: '/giveaway reroll',
+    validate: (body) => {
+      const id = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0;
+      const { prizeId, scope, winnerIds, allowFewer } = body;
+      const valid = id(prizeId) && (scope === 'winner' || scope === 'prize') && typeof allowFewer === 'boolean'
+        && Array.isArray(winnerIds) && winnerIds.length <= GIVEAWAY_LIMITS.totalSlots && winnerIds.every(id) && (scope === 'prize' || winnerIds.length === 1);
+      return check([['winnerIds', valid ? null : '請重新整理後再試一次。']], { prizeId, scope, winnerIds, allowFewer });
+    },
+  },
+
   // ---- rating — read-only. /rating view names anonymous reviewers to admins only, and only they get in here ----
   { feature: 'rating', method: 'GET', pattern: /^\/rating\/companions$/, command: '/rating rank（列出全部陪玩）', query: ['q', 'status', 'page'], statuses: ['active', 'inactive'] },
   { feature: 'rating', method: 'GET', pattern: new RegExp(`^/rating/companions/${ID}/reviews$`), command: '/rating view', query: ['page'] },
@@ -252,6 +268,49 @@ export const operations: DataOperation[] = [
 
 /** The commands take a discord.TextChannel: text and announcement channels. */
 const textChannel = (channels: Channel[], id: unknown) => channels.some((channel) => channel.id === id && TEXT_CHANNEL_TYPES.includes(channel.type));
+
+/** /giveaway edit: the rules of its options, end time and prize form. The bot checks them again, with the giveaway's kind. */
+function giveawayEditCheck(input: Record<string, unknown>, roles: Role[]): Checked {
+  const body: Record<string, unknown> = {};
+  const rules: [string, string | null][] = [];
+  const whole = (value: unknown, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max;
+  const limits = GIVEAWAY_LIMITS;
+  if ('title' in input) {
+    const title = body.title = text(input.title);
+    rules.push(['title', !title ? '請輸入名稱。' : title.length > limits.title ? `名稱最多 ${limits.title} 字。` : null]);
+  }
+  if ('endAt' in input) {
+    const value = body.endAt = typeof input.endAt === 'string' ? input.endAt : '';
+    const left = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(value) ? Date.parse(value) - Date.now() : NaN;
+    rules.push(['endAt', Number.isNaN(left) ? '請輸入結束時間。' : left <= 0 ? '結束時間必須在未來。'
+      : left > limits.days * 86_400_000 ? `結束時間最多只能設定在 ${limits.days} 天內。` : null]);
+  }
+  if ('winners' in input) {
+    body.winners = input.winners;
+    rules.push(['winners', whole(input.winners, limits.winners) ? null : `中獎人數請輸入 1 到 ${limits.winners} 的整數。`]);
+  }
+  if ('note' in input) {
+    const note = input.note === null ? '' : text(input.note);
+    body.note = note || null;
+    rules.push(['note', note === null ? '請輸入文字。' : note.length > limits.note ? `說明最多 ${limits.note} 字。` : null]);
+  }
+  if ('eligibleRoleId' in input) {
+    body.eligibleRoleId = input.eligibleRoleId; // null: no restriction, what the command stores for @everyone
+    rules.push(['eligibleRoleId', input.eligibleRoleId === null || roles.some((role) => role.id === input.eligibleRoleId && role.position > 0) ? null : '請選擇身分組。']);
+  }
+  if ('prizes' in input) {
+    const list = (Array.isArray(input.prizes) ? input.prizes : []).map((item) => ({ name: text(item?.name) ?? '', slots: item?.slots as unknown }));
+    body.prizes = list;
+    const names = list.map((prize) => prize.name);
+    rules.push(['prizes', !list.length ? '請至少輸入一個獎項。' : list.length > limits.prizes ? `獎項最多 ${limits.prizes} 個。`
+      : names.some((name) => !name || name.length > limits.prizeName) ? `每個獎項都要有名稱，最多 ${limits.prizeName} 字。`
+      : new Set(names).size !== names.length ? '獎項名稱不能重複。'
+      : !list.every((prize) => whole(prize.slots, limits.slots)) ? `每個獎項的名額請輸入 1 到 ${limits.slots} 的整數。`
+      : list.reduce((sum, prize) => sum + (prize.slots as number), 0) > limits.totalSlots ? `所有獎項的名額合計最多 ${limits.totalSlots} 名。` : null]);
+  }
+  if (!rules.length) rules.push(['form', '沒有要修改的內容。']);
+  return check(rules, body);
+}
 
 /** /ticket rename and /ticket-v2 rename: a name without the ticket number (the bot adds it). */
 function renameCheck(body: Record<string, unknown>): Checked {

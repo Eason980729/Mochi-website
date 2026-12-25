@@ -5,16 +5,19 @@
 import { BotApiError } from './botApiError';
 import {
   GIVEAWAY_PAGE_SIZE, GIVEAWAY_STATUS_LABELS, giveawayTicket,
-  type GiveawayDetail, type GiveawayPrize, type GiveawaySummary, type GiveawayTicket, type GiveawayWinner, type Page,
+  type GiveawayDetail, type GiveawayEditResult, type GiveawayPrize, type GiveawayRerollResult, type GiveawaySummary, type GiveawayTicket, type GiveawayWinner, type Page,
 } from './data';
 
 interface MockGiveaway extends GiveawayDetail {
   tickets: GiveawayTicket[];
   /** A running draw finishes at this time; "drawing" without it is a draw that failed. */
   drawnAt?: number;
+  /** Everyone (or, for a raffle, every ticket) that ever won: never drawn again. */
+  won?: Set<string | number>;
 }
 const DRAW_MS = 5000;
 
+let nextId = 1;
 const refuse = (reason: string, status = 400) => new BotApiError(reason, status, reason);
 const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 const DAY = 60 * 24;
@@ -22,9 +25,10 @@ const names = ['hana', 'kuro', 'yuki', 'ren', '小麻糬', 'sora', 'mika', 'taro
 /** Member 7 has left the server: no name any more. */
 const member = (index: number) => ({ userId: String(610000000000000001n + BigInt(index)), userName: index === 7 ? null : names[index % 10] });
 const winner = (index: number, dmStatus: GiveawayWinner['dmStatus'] = null, ticketNumber: number | null = null): GiveawayWinner =>
-  ({ ...member(index), ticketNumber, dmStatus });
+  ({ id: nextId++, ...member(index), ticketNumber, dmStatus });
 
-function make(number: number, title: string, minutes: number, over: Partial<MockGiveaway>, prizes: GiveawayPrize[]): MockGiveaway {
+function make(number: number, title: string, minutes: number, over: Partial<MockGiveaway>, list: Omit<GiveawayPrize, 'id'>[]): MockGiveaway {
+  const prizes = list.map((prize) => ({ id: nextId++, ...prize }));
   const status = over.status ?? 'ended';
   return {
     number, title, kind: 'quick', entryMode: 'button', status, channelId: '300000000000000008',
@@ -49,7 +53,7 @@ function seed(): MockGiveaway[] {
     };
   });
   const prizeWinners = (name: string) => drawn.filter((ticket) => ticket.prizeName === name)
-    .map((ticket): GiveawayWinner => ({ userId: ticket.userId, userName: ticket.userName, ticketNumber: ticket.number, dmStatus: ticket.userName ? 'sent' : 'failed' }));
+    .map((ticket): GiveawayWinner => ({ id: nextId++, userId: ticket.userId, userName: ticket.userName, ticketNumber: ticket.number, dmStatus: ticket.userName ? 'sent' : 'failed' }));
   const featured = [
     make(32, '聖誕禮物抽獎', DAY * 2, { status: 'scheduled', entryCount: 48, eligibleRoleId: '200000000000000004', note: '開獎後請在三天內私訊管理員領取。', dmWinners: true }, [{ name: '聖誕禮物抽獎', slots: 3, winners: [] }]),
     make(31, '跨年號碼牌抽獎', DAY * 7, {
@@ -85,7 +89,7 @@ function pickWinners(item: MockGiveaway) {
     if (item.kind === 'raffle') {
       prize.winners = active.splice(0, prize.slots).map((ticket) => {
         ticket.prizeName = prize.name;
-        return { userId: ticket.userId, userName: ticket.userName, ticketNumber: ticket.number, dmStatus: null };
+        return { id: nextId++, userId: ticket.userId, userName: ticket.userName, ticketNumber: ticket.number, dmStatus: null };
       });
     } else prize.winners = Array.from({ length: prize.slots }, (_, index) => winner(index));
   }
@@ -107,8 +111,44 @@ function paginate<T>(all: T[], query: URLSearchParams): Page<T> {
   return { items: all.slice((page - 1) * GIVEAWAY_PAGE_SIZE, page * GIVEAWAY_PAGE_SIZE), total: all.length, page, pageSize: GIVEAWAY_PAGE_SIZE };
 }
 
-function detailOf({ tickets: _tickets, drawnAt: _drawnAt, ...detail }: MockGiveaway): GiveawayDetail {
+function detailOf({ tickets: _tickets, drawnAt: _drawnAt, won: _won, ...detail }: MockGiveaway): GiveawayDetail {
   return detail;
+}
+
+/** /giveaway reroll. Ten members took part in every quick giveaway that anyone joined. */
+function reroll(item: MockGiveaway, body: Record<string, unknown>): GiveawayRerollResult {
+  if (item.status !== 'ended') throw refuse(`抽獎 #${item.number} 目前${GIVEAWAY_STATUS_LABELS[item.status]}，只能重抽已結束的抽獎。`, 409);
+  const prize = item.prizes.find((entry) => entry.id === body.prizeId);
+  if (!prize) throw refuse('找不到這個獎項，請重新整理後再試。', 409);
+  const ids = body.winnerIds as number[];
+  const targets = prize.winners.filter((entry) => ids.includes(entry.id));
+  if (targets.length !== ids.length || (body.scope === 'prize' && ids.length !== prize.winners.length)) throw refuse('得獎名單剛剛已變更，請重新整理後再試。', 409);
+  const wanted = body.scope === 'winner' ? 1 : prize.slots;
+  const won = item.won ??= new Set(item.prizes.flatMap((entry) => entry.winners).map((entry) => entry.ticketNumber ?? entry.userId));
+  const pool: Omit<GiveawayWinner, 'id'>[] = item.kind === 'raffle'
+    ? item.tickets.filter((ticket) => ticket.status === 'active' && ticket.userName && !won.has(ticket.number)).map((ticket) => ({ userId: ticket.userId, userName: ticket.userName, ticketNumber: ticket.number, dmStatus: null }))
+    : item.entryCount === 0 ? [] : Array.from({ length: 10 }, (_, index) => ({ ...member(index), ticketNumber: null, dmStatus: null })).filter((entry) => entry.userName && !won.has(entry.userId));
+  if (!pool.length) throw refuse('沒有其他符合資格的人可以重抽，得獎名單未變更。', 409);
+  const chosen = pool.slice(0, wanted).map((entry): GiveawayWinner => ({ ...entry, id: nextId++, dmStatus: item.dmWinners ? 'sent' : null }));
+  if (chosen.length < targets.length && !body.allowFewer) return { status: 'shortage', available: chosen.length };
+  prize.winners = [...prize.winners.filter((entry) => !targets.includes(entry)), ...chosen];
+  for (const entry of chosen) won.add(entry.ticketNumber ?? entry.userId);
+  for (const ticket of item.tickets) {
+    if (targets.some((entry) => entry.ticketNumber === ticket.number)) ticket.prizeName = null;
+    if (chosen.some((entry) => entry.ticketNumber === ticket.number)) ticket.prizeName = prize.name;
+  }
+  return { status: 'done', detail: detailOf(item), newWinnerIds: chosen.map((entry) => entry.id), replaced: targets, wanted, announced: true, dmFailed: 0 };
+}
+
+/** /giveaway edit. */
+function editGiveaway(item: MockGiveaway, body: Record<string, unknown>): GiveawayEditResult {
+  if (item.status !== 'scheduled') throw refuse(`抽獎 #${item.number} 已開獎或已取消。`, 409);
+  if (item.kind === 'raffle' ? 'winners' in body : 'prizes' in body) throw refuse(item.kind === 'raffle' ? '號碼牌抽獎請修改獎項與名額。' : '這場抽獎只有一個獎品，請修改名稱或中獎人數。');
+  const { winners, prizes, ...changes } = body;
+  Object.assign(item, changes);
+  if (item.kind === 'quick') item.prizes = [{ ...item.prizes[0], name: item.title, slots: (winners as number | undefined) ?? item.prizes[0].slots }];
+  else if (prizes) item.prizes = (prizes as { name: string; slots: number }[]).map((prize) => ({ id: nextId++, ...prize, winners: [] }));
+  return { detail: detailOf(item), panelUpdated: true };
 }
 
 export function mockGiveaway(guildId: string, route: string, parts: string[], body: Record<string, unknown>, query: URLSearchParams): unknown {
@@ -132,6 +172,8 @@ export function mockGiveaway(guildId: string, route: string, parts: string[], bo
     Object.assign(giveaway, { status: 'cancelled', endedAt: at(0) });
     return detailOf(giveaway);
   }
+  if (route === 'POST /giveaway/giveaways/:/edit') return editGiveaway(giveaway, body);
+  if (route === 'POST /giveaway/giveaways/:/reroll') return reroll(giveaway, body);
   if (route === 'POST /giveaway/giveaways/:/draw') { // /giveaway end
     if (giveaway.status !== (body.retry ? 'drawing' : 'scheduled')) {
       throw refuse(body.retry ? `抽獎 #${giveaway.number} 目前${GIVEAWAY_STATUS_LABELS[giveaway.status]}。` : `抽獎 #${giveaway.number} 已開獎或已取消。`, 409);

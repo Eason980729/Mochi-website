@@ -1,10 +1,12 @@
 <script lang="ts">
   /**
-   * 抽獎系統 (/giveaway) management: the giveaways that are still open, with /giveaway cancel and
-   * /giveaway end next to each one. Results and tickets are on the data tab. Unrelated to /lottery.
+   * 抽獎系統 (/giveaway) management: open giveaways with /giveaway edit, end and cancel, and ended
+   * ones with /giveaway reroll. Records are on the data tab. Unrelated to /lottery.
    */
   import { onDestroy } from 'svelte';
   import ConfirmDialog from '../data/ConfirmDialog.svelte';
+  import GiveawayEdit from '../data/giveaway/GiveawayEdit.svelte';
+  import GiveawayReroll from '../data/giveaway/GiveawayReroll.svelte';
   import Pager from '../data/Pager.svelte';
   import { formatTime, getJson, sendJson } from '../../../lib/dashboard/client';
   import {
@@ -16,10 +18,12 @@
     /** Each status is its own list: a stuck draw must not hide behind a page of running giveaways. */
     initialDrawing: Page<GiveawaySummary>;
     initialScheduled: Page<GiveawaySummary>;
+    initialEnded: Page<GiveawaySummary>;
     channels: { id: string; name: string }[];
+    roles: { id: string; name: string }[];
     dataUrl: string;
   }
-  let { guildId, initialDrawing, initialScheduled, channels, dataUrl }: Props = $props();
+  let { guildId, initialDrawing, initialScheduled, initialEnded, channels, roles, dataUrl }: Props = $props();
 
   const api = `/api/guilds/${guildId}/data/giveaway/giveaways`;
   let drawing = $state<Page<GiveawaySummary>>(initialDrawing);
@@ -29,6 +33,15 @@
   let confirm = $state<{ action: 'cancel' | 'draw'; item: GiveawayDetail } | null>(null);
   let confirmError = $state<string | null>(null);
   let listRequest = 0;
+  /** The giveaway whose edit form or reroll panel is open. */
+  let editing = $state<number | null>(null);
+  let rerolling = $state<number | null>(null);
+
+  const ENDED_SHOWN = 5;
+  let ended = $state<Page<GiveawaySummary>>(initialEnded);
+  let endedAll = $state(false);
+  let endedError = $state<string | null>(null);
+  let endedRequest = 0;
 
   /** The bot draws in the background: each started draw is followed for a while, then left alone. */
   const POLL_MS = 3000;
@@ -58,9 +71,15 @@
     scheduled = second.data;
     return true;
   }
+  async function loadEnded(page = ended.page) {
+    const request = ++endedRequest;
+    const response = await getJson<Page<GiveawaySummary>>(`${api}?status=ended&page=${page}`);
+    if (request !== endedRequest) return;
+    if (response.ok) { ended = response.data; endedError = null; } else endedError = response.message;
+  }
   async function refresh() {
     busy = true; message = null;
-    await load();
+    await Promise.all([load(), loadEnded()]);
     busy = false;
   }
 
@@ -76,6 +95,7 @@
       message = response.data.status === 'ended'
         ? { kind: 'success', text: `抽獎 #${number} 開獎完成。`, number } : { kind: 'success', text: `抽獎 #${number} 已取消。` };
       void load();
+      void loadEnded();
       return;
     }
     watching = watching.filter((item) => item !== number);
@@ -94,6 +114,7 @@
       void load();
       return;
     }
+    editing = null;
     confirm = { action, item: response.data };
   }
   async function draw(number: number, retry: boolean) {
@@ -167,9 +188,14 @@
             <button type="button" class={button} disabled={busy} aria-label={`重試開獎 #${item.number}`} onclick={() => draw(item.number, true)}>重試開獎</button>
           {:else}
             <div class="flex flex-wrap gap-2">
+              <button type="button" class={button} disabled={busy} aria-expanded={editing === item.number} aria-label={`修改 #${item.number}`} onclick={() => (editing = editing === item.number ? null : item.number)}>修改</button>
               <button type="button" class={button} disabled={busy} aria-label={`提前開獎 #${item.number}`} onclick={() => ask('draw', item)}>提前開獎</button>
               <button type="button" class={[button, 'text-danger']} disabled={busy} aria-label={`取消抽獎 #${item.number}`} onclick={() => ask('cancel', item)}>取消抽獎</button>
             </div>
+            {#if editing === item.number}
+              <GiveawayEdit url={`${api}/${item.number}`} number={item.number} {roles} oncancel={() => (editing = null)}
+                onsaved={(text, warning) => { editing = null; message = { kind: warning ? 'error' : 'success', text }; void load(); }} />
+            {/if}
           {/if}
         </li>
       {/each}
@@ -183,8 +209,38 @@
   {/if}
 </section>
 
+<section aria-labelledby="ended-giveaways" class="mt-6 rounded-lg border border-line bg-surface p-5 sm:p-6">
+  <h2 id="ended-giveaways" class="mb-1 text-lg font-semibold">最近結束</h2>
+  <p class="mb-2 text-sm text-muted">得獎者放棄或聯絡不到時，可以在這裡重抽。</p>
+  {#if endedError}<p class="mb-2 text-sm text-danger" role="alert">{endedError}</p>{/if}
+  {#if ended.total === 0}
+    <p class="rounded-md border border-dashed border-line px-4 py-6 text-center text-muted">還沒有已結束的抽獎。</p>
+  {:else}
+    <ul class="divide-y divide-line">
+      {#each endedAll ? ended.items : ended.items.slice(0, ENDED_SHOWN) as item (item.number)}
+        <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+          <div class="mr-auto min-w-0">
+            <p class="flex flex-wrap items-center gap-2">
+              <a class="min-w-0 font-semibold break-words text-link hover:underline" href={`${dataUrl}#${item.number}`}>#{item.number} {item.title}</a>
+              {#if item.dmFailures > 0}<span class="text-xs text-danger">私訊失敗 {item.dmFailures} 人</span>{/if}
+            </p>
+            <p class="mt-1 text-sm text-muted">{kindLabel(item)}・{channelName(item.channelId)}・開獎 {formatTime(item.endedAt)}</p>
+          </div>
+          <button type="button" class={button} aria-expanded={rerolling === item.number} aria-label={`重抽 #${item.number}`} onclick={() => (rerolling = rerolling === item.number ? null : item.number)}>重抽</button>
+          {#if rerolling === item.number}<GiveawayReroll url={`${api}/${item.number}`} number={item.number} onclose={() => { rerolling = null; void loadEnded(); }} />{/if}
+        </li>
+      {/each}
+    </ul>
+    {#if !endedAll && ended.total > ENDED_SHOWN}
+      <button type="button" class={[button, 'mt-2']} onclick={() => (endedAll = true)}>顯示更多</button>
+    {:else if ended.total > ended.pageSize}
+      <Pager page={ended.page} pages={Math.ceil(ended.total / ended.pageSize)} total={ended.total} label="已結束的抽獎" onchange={(page) => { rerolling = null; void loadEnded(page); }} />
+    {/if}
+  {/if}
+</section>
+
 <ConfirmDialog open={Boolean(confirm)} title={confirm?.action === 'cancel' ? '確定要取消抽獎嗎？' : '確定要提前開獎嗎？'}
   confirmLabel={confirm?.action === 'cancel' ? '取消抽獎' : '立即開獎'} cancelLabel="返回" busyLabel={confirm?.action === 'cancel' ? '正在取消…' : '正在開始…'}
   {lines} {busy} error={confirmError} {onconfirm} oncancel={() => (confirm = null)} />
 
-<p class="mt-3 text-xs text-label">建立、修改、重抽與發放號碼牌請使用 <code class="font-mono">/giveaway</code> 指令，<a class="text-link hover:underline" href="/docs/commands/giveaway">查看指令參考</a>。</p>
+<p class="mt-3 text-xs text-label">建立、更換獎品圖與發放號碼牌請使用 <code class="font-mono">/giveaway</code> 指令，<a class="text-link hover:underline" href="/docs/commands/giveaway">查看指令參考</a>。</p>
