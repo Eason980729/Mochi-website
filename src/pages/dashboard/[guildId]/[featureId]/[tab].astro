@@ -12,8 +12,9 @@ import CustomerData from '../../../../components/dashboard/islands/CustomerData.
 import GiveawayData from '../../../../components/dashboard/islands/GiveawayData.svelte';
 import GiveawayManage from '../../../../components/dashboard/islands/GiveawayManage.svelte';
 import RatingData from '../../../../components/dashboard/islands/RatingData.svelte';
+import RatingManage from '../../../../components/dashboard/islands/RatingManage.svelte';
 import WalletData from '../../../../components/dashboard/islands/WalletData.svelte';
-import type { Customer, GiveawaySummary, ImportJob, LiveData as LiveRecords, LotteryData as LotteryRecords, Page, RatingCompanion, ReactionPanel, TicketV1, TicketV2, TicketV2Buttons, WalletBalance, WeaponCode } from '../../../../lib/dashboard/data';
+import type { Customer, GiveawaySummary, ImportJob, LiveData as LiveRecords, LotteryData as LotteryRecords, Page, RatingCompanion, RatingInviteText, ReactionPanel, TicketV1, TicketV2, TicketV2Buttons, WalletBalance, WeaponCode } from '../../../../lib/dashboard/data';
 import { getBotApi, type Channel } from '../../../../lib/dashboard/botApi';
 import { loadGuildContext, NOT_FOUND } from '../../../../lib/dashboard/context';
 import { featureTabs, isTabReady, scopeLabels } from '../../../../lib/dashboard/manifest';
@@ -81,6 +82,7 @@ let customerExtra: { job: ImportJob | null; orderChannelId: string | null; textC
 const managing = tab.id === 'manage';
 let drawing: unknown = null;
 let ended: unknown = null;
+let inviteText: RatingInviteText | null = null;
 if (ready && (managing || tab.id === 'data')) {
   const paths: Record<string, string> = {
     reaction: '/reaction/panels', live: '/live/streamers', lottery: '/lottery', weapon: '/weapon/codes',
@@ -90,17 +92,19 @@ if (ready && (managing || tab.id === 'data')) {
   // The manage tab lists only what is still open.
   const list = (status?: string) => api.data(user.id, guild.id, 'GET', paths[feature.id], undefined, status ? new URLSearchParams({ status }) : undefined);
   const openStatus: Record<string, string> = { ticket: 'open', 'ticket-v2': 'open', giveaway: 'scheduled' };
-  const [data, channels, roles, buttons, draws, ends] = await Promise.all([
+  const [data, channels, roles, buttons, draws, ends, invite] = await Promise.all([
     list(managing ? openStatus[feature.id] : undefined),
     api.getChannels(user.id, guild.id),
     ['reaction', 'ticket-v2', 'giveaway'].includes(feature.id) ? api.getRoles(user.id, guild.id) : Promise.resolve([]),
     managing && feature.id === 'ticket-v2' ? api.data<TicketV2Buttons>(user.id, guild.id, 'GET', '/ticket-v2/buttons') : Promise.resolve(null),
     managing && feature.id === 'giveaway' ? list('drawing') : Promise.resolve(null),
     managing && feature.id === 'giveaway' ? list('ended') : Promise.resolve(null),
+    managing && feature.id === 'rating' ? api.data<RatingInviteText>(user.id, guild.id, 'GET', '/rating/invite-text') : Promise.resolve(null),
   ]);
   records = data;
   drawing = draws;
   ended = ends;
+  inviteText = invite;
   ticketV2Buttons = buttons;
   if (feature.id === 'customer') {
     const [job, values] = await Promise.all([
@@ -120,12 +124,14 @@ const manageDescriptions: Record<string, string> = {
   customer: '查詢與調整客戶、審核未綁定帳號、處理解析錯誤、匯入與清除。',
   giveaway: '修改、提前開獎或取消進行中的抽獎，重抽已結束的抽獎。',
   lottery: '建立抽獎池、調整獎項、停止進行中的場次。',
+  rating: '修改評分邀請的文字，刪除不當的評價。',
   ticket: '重新命名或關閉開啟中的客服單。',
   'ticket-v2': '調整面板按鈕，重新命名或關閉開啟中的客服單。',
 };
 const dataDescriptions: Record<string, string> = {
   giveaway: '所有抽獎、得獎名單與號碼牌。',
   lottery: '所有場次與抽獎紀錄。',
+  rating: '所有陪玩的平均分數、排行與評價。',
   ticket: '所有客服單，下載已關閉的 CSV。',
   'ticket-v2': '所有客服單，下載已關閉的 CSV。',
 };
@@ -246,7 +252,8 @@ const descriptions: Record<string, string> = {
           {feature.id === 'weapon' && <WeaponData client:only="svelte" guildId={guild.id} initial={records as Page<WeaponCode>}><p slot="fallback" class="text-muted">載入中…</p></WeaponData>}
           {feature.id === 'giveaway' && managing && <GiveawayManage client:only="svelte" guildId={guild.id} initialDrawing={drawing as Page<GiveawaySummary>} initialScheduled={records as Page<GiveawaySummary>} initialEnded={ended as Page<GiveawaySummary>} channels={recordChannels} roles={recordRoles} dataUrl={`${base}/data`}><p slot="fallback" class="text-muted">載入中…</p></GiveawayManage>}
           {feature.id === 'giveaway' && !managing && <GiveawayData client:only="svelte" guildId={guild.id} initial={records as Page<GiveawaySummary>} channels={recordChannels} roles={recordRoles} manageUrl={`${base}/manage`}><p slot="fallback" class="text-muted">載入中…</p></GiveawayData>}
-          {feature.id === 'rating' && <RatingData client:only="svelte" guildId={guild.id} initial={records as Page<RatingCompanion>}><p slot="fallback" class="text-muted">載入中…</p></RatingData>}
+          {feature.id === 'rating' && inviteText && <RatingManage client:only="svelte" guildId={guild.id} initial={records as Page<RatingCompanion>} inviteText={inviteText}><p slot="fallback" class="text-muted">載入中…</p></RatingManage>}
+          {feature.id === 'rating' && !managing && <RatingData client:only="svelte" guildId={guild.id} initial={records as Page<RatingCompanion>} manageUrl={`${base}/manage`}><p slot="fallback" class="text-muted">載入中…</p></RatingData>}
           {feature.id === 'wallet' && <WalletData client:only="svelte" guildId={guild.id} initial={records as Page<WalletBalance>}><p slot="fallback" class="text-muted">載入中…</p></WalletData>}
         </div>
       ) : (

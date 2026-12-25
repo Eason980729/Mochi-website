@@ -14,7 +14,7 @@ import {
   LIVE_NAME_MAX, LIVE_PLATFORMS, LIVE_URL_MAX, LOTTERY_POOL_NAME_MAX, LOTTERY_PRIZE_NAME_MAX, LOTTERY_WEIGHT_MAX,
   REACTION_EMOJI_MAX, REACTION_LABEL_MAX, WEAPON_TYPES, CHANNEL_NAME_MAX, normalizeName,
   TICKET_V2_BUTTON_NAME_MAX, TICKET_V2_FIELD_NAME_MAX, TICKET_V2_MODES, TICKET_V2_STYLES,
-  CUSTOMER_ALIAS_MAX, CUSTOMER_AMOUNT_MAX, CUSTOMER_REASON_MAX, displayCustomerName, GIVEAWAY_LIMITS, GIVEAWAY_STATUS_LABELS,
+  CUSTOMER_ALIAS_MAX, CUSTOMER_AMOUNT_MAX, CUSTOMER_REASON_MAX, displayCustomerName, GIVEAWAY_LIMITS, GIVEAWAY_STATUS_LABELS, RATING_INVITE_MAX,
 } from './data';
 
 export type Method = 'GET' | 'POST' | 'DELETE';
@@ -154,9 +154,18 @@ export const operations: DataOperation[] = [
     },
   },
 
-  // ---- rating — read-only. /rating view names anonymous reviewers to admins only, and only they get in here ----
+  // ---- rating — /rating view names anonymous reviewers to admins only, and only they get in here ----
   { feature: 'rating', method: 'GET', pattern: /^\/rating\/companions$/, command: '/rating rank（列出全部陪玩）', query: ['q', 'status', 'page'], statuses: ['active', 'inactive'] },
   { feature: 'rating', method: 'GET', pattern: new RegExp(`^/rating/companions/${ID}/reviews$`), command: '/rating view', query: ['page'] },
+  { feature: 'rating', method: 'DELETE', pattern: new RegExp(`^/rating/reviews/${ID}$`), command: '/rating remove' },
+  { feature: 'rating', method: 'GET', pattern: /^\/rating\/invite-text$/, command: '/rating invite_text（目前的文字）' },
+  {
+    feature: 'rating', method: 'POST', pattern: /^\/rating\/invite-text$/, command: '/rating invite_text',
+    validate: (input) => {
+      const body = input.body === null ? '' : text(input.body); // null or empty: back to the default
+      return check([['body', body === null ? '請輸入文字。' : body.length > RATING_INVITE_MAX ? `說明文字最多 ${RATING_INVITE_MAX} 字。` : null]], { body: body || null });
+    },
+  },
 
   // ---- ticket (v1) — its own paths and data, nothing shared with ticket-v2 ---------------------
   { feature: 'ticket', method: 'GET', pattern: /^\/ticket\/tickets$/, command: '/ticket csv（依編號或使用者查詢）', query: ['q', 'status', 'page'] },

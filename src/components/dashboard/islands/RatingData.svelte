@@ -1,14 +1,15 @@
 <script lang="ts">
   /**
    * 陪玩評分 (/rating, read-only): every companion with their averages and rank, and one companion's
-   * reviews. Registering, inviting and removing reviews stay commands (spec §6).
+   * reviews. Removing reviews is on the manage tab; registering and inviting stay commands (spec §6).
    */
   import Pager from '../data/Pager.svelte';
-  import { formatTime, getJson } from '../../../lib/dashboard/client';
-  import { formatRating, RATING_MIN_RANK_REVIEWS, type Page, type RatingCompanion, type RatingCompanionReviews } from '../../../lib/dashboard/data';
+  import ReviewItem from '../data/rating/ReviewItem.svelte';
+  import { getJson } from '../../../lib/dashboard/client';
+  import { formatRating, RATING_CRITERIA as criteria, RATING_MIN_RANK_REVIEWS, type Page, type RatingCompanion, type RatingCompanionReviews } from '../../../lib/dashboard/data';
 
-  interface Props { guildId: string; initial: Page<RatingCompanion> }
-  let { guildId, initial }: Props = $props();
+  interface Props { guildId: string; initial: Page<RatingCompanion>; manageUrl: string }
+  let { guildId, initial, manageUrl }: Props = $props();
 
   const api = `/api/guilds/${guildId}/data/rating/companions`;
   let list = $state<Page<RatingCompanion>>(initial);
@@ -25,8 +26,6 @@
   let reviews = $state<RatingCompanionReviews | null>(null);
   let reviewsLoading = $state(false);
   let reviewsError = $state<string | null>(null);
-
-  const criteria = [['skill', '技術水平'], ['attitude', '服務態度'], ['interaction', '局內互動']] as const;
 
   async function load(page = 1) {
     clearTimeout(timer);
@@ -96,18 +95,7 @@
       <p class="mb-3 text-xs text-label">管理員可以看到匿名評價的實際評分者，請不要對外透露。名片面板上只會顯示「匿名」。</p>
       <ul class="divide-y divide-line" aria-busy={reviewsLoading}>
         {#each reviews.items as review (review.id)}
-          <li class="py-3 first:pt-0 last:pb-0">
-            <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span class="text-lg font-semibold">{formatRating(review.score)}</span>
-              <span class="text-sm text-muted">{criteria.map(([key, label]) => `${label} ${review[key]}`).join('・')}</span>
-            </p>
-            {#if review.comment}<p class="mt-1 break-words whitespace-pre-line">{review.comment}</p>
-            {:else}<p class="mt-1 text-sm text-muted">沒有留下評語</p>{/if}
-            <p class="mt-1 text-xs break-words text-label">
-              {#if review.anonymous}匿名（實際：{review.reviewerName ?? '已不在伺服器'}）{:else}{review.reviewerName ?? '已不在伺服器'}{/if}
-              <span class="font-mono">{review.reviewerId}</span>・{formatTime(review.createdAt)}・評價 ID {review.id}
-            </p>
-          </li>
+          <ReviewItem {review} />
         {/each}
       </ul>
       <Pager page={reviews.page} pages={Math.ceil(reviews.total / reviews.pageSize)} total={reviews.total} label="評價" onchange={(page) => loadReviews(page)} />
@@ -172,4 +160,4 @@
   </section>
 {/if}
 
-<p class="mt-3 text-xs text-label">登記陪玩、發出邀請與刪除評價請使用 <code class="font-mono">/rating</code> 指令。</p>
+<p class="mt-3 text-xs text-label">刪除評價與修改邀請文字請到<a class="text-link hover:underline" href={manageUrl}>管理分頁</a>；登記陪玩與發出邀請請使用 <code class="font-mono">/rating</code> 指令。</p>

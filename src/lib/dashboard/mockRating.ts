@@ -1,6 +1,6 @@
-/** Mock of the bot API's /rating endpoints (spec §7), read-only. Server-side only. */
+/** Mock of the bot API's /rating endpoints (spec §7). Server-side only. */
 import { BotApiError } from './botApiError';
-import { RATING_MIN_RANK_REVIEWS, RATING_PAGE_SIZE, type Page, type RatingCompanion, type RatingCompanionReviews, type RatingReview } from './data';
+import { RATING_MIN_RANK_REVIEWS, RATING_PAGE_SIZE, type Page, type RatingCompanion, type RatingCompanionReviews, type RatingInviteText, type RatingRemoveResult, type RatingReview } from './data';
 
 interface MockCompanion { userId: string; userName: string | null; active: boolean; reviews: RatingReview[] }
 
@@ -65,7 +65,10 @@ function paginate<T>(all: T[], query: URLSearchParams): Page<T> {
   return { items: all.slice((page - 1) * RATING_PAGE_SIZE, page * RATING_PAGE_SIZE), total: all.length, page, pageSize: RATING_PAGE_SIZE };
 }
 
-export function mockRating(guildId: string, route: string, parts: string[], query: URLSearchParams): unknown {
+const DEFAULT_INVITE = '{客戶} 請為以下陪玩評分，每位陪玩分開評分。';
+const inviteTexts = new Map<string, string>();
+
+export function mockRating(guildId: string, route: string, parts: string[], body: Record<string, unknown>, query: URLSearchParams): unknown {
   if (route === 'GET /rating/companions') {
     const q = (query.get('q') ?? '').trim().toLowerCase();
     const status = query.get('status');
@@ -78,5 +81,16 @@ export function mockRating(guildId: string, route: string, parts: string[], quer
     const { reviews } = store(guildId).find((item) => item.userId === parts[2])!;
     return { companion, ...paginate(reviews, query) } satisfies RatingCompanionReviews;
   }
+  if (route === 'DELETE /rating/reviews/:') { // /rating remove; the third companion's card post is gone
+    const all = store(guildId);
+    const index = all.findIndex((item) => item.reviews.some((review) => review.id === Number(parts[2])));
+    if (index < 0) throw new BotApiError('No such review', 404, `找不到評價 ID ${parts[2]}，或它已經被刪除。`);
+    all[index].reviews = all[index].reviews.filter((review) => review.id !== Number(parts[2]));
+    return { panel: index === 2 ? 'thread_missing' : 'updated' } satisfies RatingRemoveResult;
+  }
+  if (route === 'POST /rating/invite-text') { // /rating invite_text: the default text is stored as "none"
+    if (body.body && body.body !== DEFAULT_INVITE) inviteTexts.set(guildId, body.body as string); else inviteTexts.delete(guildId);
+  }
+  if (parts[1] === 'invite-text') return { body: inviteTexts.get(guildId) ?? null, default: DEFAULT_INVITE } satisfies RatingInviteText;
   throw new BotApiError(`Mock has no route ${route}`, 404);
 }

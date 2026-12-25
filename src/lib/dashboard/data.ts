@@ -268,12 +268,16 @@ export interface GiveawayTicket {
   prizeName: string | null;
 }
 
-// ---- rating (/rating view, rank; read-only) ----------------------------------------------------
+// ---- rating (/rating view, rank, remove, invite_text) ------------------------------------------
 // Averages are rounded half-up to one decimal by the bot; times are UTC ISO 8601.
 
 export const RATING_PAGE_SIZE = 25;
 /** Fewer reviews than this are left out of /rating rank. */
 export const RATING_MIN_RANK_REVIEWS = 3;
+export const RATING_CRITERIA = [['skill', '技術水平'], ['attitude', '服務態度'], ['interaction', '局內互動']] as const;
+/** /rating invite_text, same limit and placeholders as the command (services/rating/models.py). */
+export const RATING_INVITE_MAX = 1000;
+export const RATING_PLACEHOLDERS = { customer: '{客戶}', companions: '{陪玩}' };
 export const formatRating = (value: number | null) => (value === null ? '—' : value.toFixed(1));
 
 export interface RatingCompanion {
@@ -312,6 +316,23 @@ export interface RatingReview {
 export interface RatingCompanionReviews extends Page<RatingReview> {
   companion: RatingCompanion;
 }
+/** body null: the server uses the default text. */
+export interface RatingInviteText {
+  body: string | null;
+  default: string;
+}
+/** /rating remove. panel: what happened to the card panel afterwards; the review is removed either way. */
+export type RatingPanelResult = 'updated' | 'reposted' | 'pin_failed' | 'thread_missing' | 'forbidden' | 'not_found' | 'failed';
+export interface RatingRemoveResult {
+  panel: RatingPanelResult;
+}
+export const RATING_PANEL_PROBLEMS: Partial<Record<RatingPanelResult, string>> = {
+  pin_failed: '已重新發布評分面板，但置頂失敗，請確認 Mochi 有「釘選訊息」權限。',
+  thread_missing: '找不到名片貼文，評分面板沒有更新。',
+  forbidden: 'Mochi 沒有權限更新名片貼文的評分面板（需要「管理討論串」與「釘選訊息」）。',
+  not_found: '找不到陪玩資料，評分面板沒有更新。',
+  failed: '名片貼文的評分面板還沒確認更新，可能稍後就會完成；如果一直沒變，下次有新評價時會再更新。',
+};
 
 // ---- Discord ------------------------------------------------------------------------------------
 /** Discord allows a channel to be renamed about twice per 10 minutes. */

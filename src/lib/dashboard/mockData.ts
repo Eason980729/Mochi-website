@@ -188,7 +188,7 @@ export function mockData(guildId: string, method: string, path: string, body: Bo
   if (parts[0] === 'ticket') return mockTicketV1(guildId, actorName, route, parts, body, query);
   if (parts[0] === 'ticket-v2') return mockTicketV2(guildId, actorName, route, parts, body, query);
   if (parts[0] === 'giveaway') return mockGiveaway(guildId, route, parts, body, query);
-  if (parts[0] === 'rating') return mockRating(guildId, route, parts, query);
+  if (parts[0] === 'rating') return mockRating(guildId, route, parts, body, query);
   if (parts[0] === 'customer') return mockCustomer(guildId, actorName, route, parts, body, query);
 
   switch (route) {
