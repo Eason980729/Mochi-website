@@ -1,6 +1,6 @@
 ---
 title: AI 聊天指令參考
-description: 查閱聊天、個人化與個人記憶操作。
+description: 查閱聊天、個人記憶、模型、自然對話與共享記憶操作。
 tableOfContents:
   minHeadingLevel: 2
   maxHeadingLevel: 2
@@ -10,14 +10,14 @@ import '../../../../styles/command-reference.css';
 
 <div class="command-reference">
 
-查閱聊天、個人化與個人記憶操作。
+查閱聊天、個人記憶、模型、自然對話與共享記憶操作。
 
 [操作指南](/docs/guides/ai) · [權限定義](/docs/commands#管理者權限)
 
-本頁的個人化與記憶操作只影響本人在**目前伺服器**的資料，不涵蓋頻道共享記憶。回覆可見性、資料傳送與清除範圍，請先閱讀[聊天與記憶管理指南](/docs/guides/ai#開始對話)。
+個人化與個人記憶操作只影響本人在**目前伺服器**的資料，不涵蓋頻道共享記憶；共享記憶由管理者另外管理。回覆可見性、資料傳送與清除範圍，請先閱讀[聊天與記憶管理指南](/docs/guides/ai#開始對話)。
 
 <details class="command-jump">
-<summary>指令索引（14）</summary>
+<summary>指令索引（41）</summary>
 <nav id="指令快速索引" class="command-index" aria-label="指令快速索引">
 <div class="command-index-group">
   <p class="command-index-label">對話與個人化</p>
@@ -48,6 +48,58 @@ import '../../../../styles/command-reference.css';
     <li><a href="#ai-channel-block-list"><code>/ai channel block-list</code></a></li>
   </ul>
 </div>
+<div class="command-index-group">
+  <p class="command-index-label">模型與推理設定</p>
+  <ul>
+    <li><a href="#ai-model-list"><code>/ai model list</code></a></li>
+    <li><a href="#ai-model-show"><code>/ai model show</code></a></li>
+    <li><a href="#ai-model-set"><code>/ai model set</code></a></li>
+    <li><a href="#ai-thinking-show"><code>/ai thinking show</code></a></li>
+    <li><a href="#ai-thinking-set"><code>/ai thinking set</code></a></li>
+    <li><a href="#ai-settings"><code>/ai settings</code></a></li>
+  </ul>
+</div>
+<div class="command-index-group">
+  <p class="command-index-label">伺服器語氣</p>
+  <ul>
+    <li><a href="#ai-tone-show"><code>/ai tone show</code></a></li>
+    <li><a href="#ai-tone-set"><code>/ai tone set</code></a></li>
+    <li><a href="#ai-tone-clear"><code>/ai tone clear</code></a></li>
+  </ul>
+</div>
+<div class="command-index-group">
+  <p class="command-index-label">自然對話頻道</p>
+  <ul>
+    <li><a href="#ai-channel-natural-add"><code>/ai channel natural-add</code></a></li>
+    <li><a href="#ai-channel-natural-remove"><code>/ai channel natural-remove</code></a></li>
+    <li><a href="#ai-channel-natural-list"><code>/ai channel natural-list</code></a></li>
+  </ul>
+</div>
+<div class="command-index-group">
+  <p class="command-index-label">頻道共享記憶</p>
+  <ul>
+    <li><a href="#ai-shared-memory-collect-on"><code>/ai shared-memory collect-on</code></a></li>
+    <li><a href="#ai-shared-memory-collect-off"><code>/ai shared-memory collect-off</code></a></li>
+    <li><a href="#ai-shared-memory-use-on"><code>/ai shared-memory use-on</code></a></li>
+    <li><a href="#ai-shared-memory-use-off"><code>/ai shared-memory use-off</code></a></li>
+    <li><a href="#ai-shared-memory-status"><code>/ai shared-memory status</code></a></li>
+    <li><a href="#ai-shared-memory-list"><code>/ai shared-memory list</code></a></li>
+    <li><a href="#ai-shared-memory-search"><code>/ai shared-memory search</code></a></li>
+    <li><a href="#ai-shared-memory-detail"><code>/ai shared-memory detail</code></a></li>
+    <li><a href="#ai-shared-memory-delete"><code>/ai shared-memory delete</code></a></li>
+    <li><a href="#ai-shared-memory-clear-all"><code>/ai shared-memory clear-all</code></a></li>
+  </ul>
+</div>
+<div class="command-index-group">
+  <p class="command-index-label">歷史訊息回填</p>
+  <ul>
+    <li><a href="#ai-shared-memory-backfill-start"><code>/ai shared-memory backfill-start</code></a></li>
+    <li><a href="#ai-shared-memory-backfill-status"><code>/ai shared-memory backfill-status</code></a></li>
+    <li><a href="#ai-shared-memory-backfill-pause"><code>/ai shared-memory backfill-pause</code></a></li>
+    <li><a href="#ai-shared-memory-backfill-resume"><code>/ai shared-memory backfill-resume</code></a></li>
+    <li><a href="#ai-shared-memory-backfill-cancel"><code>/ai shared-memory backfill-cancel</code></a></li>
+  </ul>
+</div>
 </nav>
 </details>
 
@@ -70,7 +122,9 @@ import '../../../../styles/command-reference.css';
 
 **操作方式**：選擇 `/ai chat`，在 `message` 輸入「請用三點說明如何整理讀書筆記」。
 
-僅自己可見不代表內容不上傳或不儲存；回答時也可能按需讀取目前頻道歷史。公開對話改用文字頻道提及 Mochi，不是另一個 Slash Command；公開回答可能使用你設定的語氣，以及從同一頻道公開對話整理出的長期記憶。
+每次都是獨立的提問，不會接續上一題，也不使用或保存個人記憶。內容仍會傳送至外部模型，回答時也可能讀取目前頻道的歷史訊息。
+
+需要連續對話時，請在文字頻道提及 Mochi。公開回答可能使用你設定的語氣，以及從同一頻道公開對話整理出的長期記憶。
 
 </section>
 
@@ -85,7 +139,7 @@ import '../../../../styles/command-reference.css';
   <div><dt>操作條件</dt><dd>在伺服器內使用，個人記憶服務需可用。</dd></div>
 </dl>
 
-語氣最多 500 字元、固定資訊最多 1,000 字元，兩者可留空。送出空白會以空值更新，不會保留舊欄位內容。
+語氣最多 500 字元、固定資訊最多 1,000 字元，兩者可留空。送出空白會以空值更新，不會保留舊欄位內容。語氣用於公開提及 Mochi，`/ai chat` 與自然對話頻道不使用。
 
 </section>
 
@@ -288,6 +342,483 @@ import '../../../../styles/command-reference.css';
 </dl>
 
 回覆會列出頻道、設定時間與操作者，僅自己可見。
+
+</section>
+
+## 模型與推理設定
+
+<section class="command-block" aria-labelledby="ai-model-list">
+
+### `/ai model list`
+
+列出此伺服器可選擇的聊天模型。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `page` | 選填・整數 | 頁碼，每頁 5 個模型，預設為 1。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+會標示目前使用的模型、速度分類與可調整的推理設定。速度是參考分類，不是實際測速。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-model-show">
+
+### `/ai model show`
+
+查看此伺服器目前使用的模型與推理設定。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+內容與 `/ai settings` 相同，僅自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-model-set">
+
+### `/ai model set`
+
+切換此伺服器的聊天模型。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `model` | 必填・文字 | 從自動完成選擇模型。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+推理設定會一併重設為新模型的預設值。下一次聊天生效，已開始的回覆維持原設定。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-thinking-show">
+
+### `/ai thinking show`
+
+查看目前模型的思考模式或推理強度。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+內容與 `/ai settings` 相同，僅自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-thinking-set">
+
+### `/ai thinking set`
+
+調整目前模型的思考模式或推理強度。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `mode` | 必填・文字 | 從自動完成選擇；選項依目前模型而定。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，目前模型需支援調整。</dd></div>
+</dl>
+
+提高推理強度或啟用思考，可能延長回覆時間。下一次聊天生效。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-settings">
+
+### `/ai settings`
+
+集中查看此伺服器的 AI 設定。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd>一般成員。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+包含 AI 是否啟用、模型、推理設定與自然對話頻道數量，僅自己可見。
+
+</section>
+
+## 伺服器語氣
+
+<section class="command-block" aria-labelledby="ai-tone-show">
+
+### `/ai tone show`
+
+查看此伺服器的 Mochi 語氣。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+同時顯示最後修改時間與操作者，僅自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-tone-set">
+
+### `/ai tone set`
+
+設定此伺服器的 Mochi 語氣。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `tone` | 必填・文字 | 希望的表達方式，最多 500 字元。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+用於自然對話頻道，以及成員沒有設定個人語氣時的公開提及。`/ai chat` 不使用這項設定。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-tone-clear">
+
+### `/ai tone clear`
+
+清除伺服器語氣，恢復預設。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+直接執行，沒有額外確認。不影響成員的個人語氣。
+
+</section>
+
+## 自然對話頻道
+
+<section class="command-block" aria-labelledby="ai-channel-natural-add">
+
+### `/ai channel natural-add`
+
+讓 Mochi 在指定頻道主動加入對話。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `channel` | 必填・文字頻道 | 要開啟自然對話的頻道，不能是隔離頻道。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，你與 Mochi 都能查看該頻道並讀取訊息歷史。</dd></div>
+</dl>
+
+**會同時開啟該頻道的共享記憶**，開始保存與整理成員訊息。開啟前請先閱讀[自然對話說明](/docs/guides/ai#管理者自然對話)。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-channel-natural-remove">
+
+### `/ai channel natural-remove`
+
+關閉指定頻道的自然對話。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `channel` | 必填・文字頻道 | 要關閉自然對話的頻道。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+該頻道的共享記憶會恢復成原本的 Collect／Use 設定，已整理的記憶不會刪除。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-channel-natural-list">
+
+### `/ai channel natural-list`
+
+查看已開啟自然對話的頻道。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+回覆會列出頻道、設定時間與操作者，僅自己可見。
+
+</section>
+
+## 頻道共享記憶
+
+<section class="command-block" aria-labelledby="ai-shared-memory-collect-on">
+
+### `/ai shared-memory collect-on`
+
+允許目前頻道的新訊息進入共享記憶。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在要設定的文字頻道執行，共享記憶服務需可用；你與 Mochi 都能讀取該頻道的訊息歷史。</dd></div>
+</dl>
+
+整理出的內容可能用在**其他開啟 Use 的頻道**，不會檢查提問者能否查看來源頻道。請避免在私密頻道開啟。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-collect-off">
+
+### `/ai shared-memory collect-off`
+
+停止蒐集目前頻道的新訊息。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在要設定的文字頻道執行，共享記憶服務需可用。</dd></div>
+</dl>
+
+已整理的記憶會保留，仍可能被使用。自然對話頻道會持續蒐集，需先關閉自然對話。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-use-on">
+
+### `/ai shared-memory use-on`
+
+允許 Mochi 在目前頻道回覆時使用共享記憶。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在要設定的文字頻道執行，共享記憶服務需可用。</dd></div>
+</dl>
+
+用於公開提及 Mochi 與自然對話，`/ai chat` 不使用共享記憶。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-use-off">
+
+### `/ai shared-memory use-off`
+
+停止在目前頻道使用共享記憶。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在要設定的文字頻道執行，共享記憶服務需可用。</dd></div>
+</dl>
+
+不影響蒐集與其他頻道。自然對話頻道會持續使用，需先關閉自然對話。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-status">
+
+### `/ai shared-memory status`
+
+查看目前頻道的共享記憶設定。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在要設定的文字頻道執行，共享記憶服務需可用。</dd></div>
+</dl>
+
+「儲存設定」是你選擇的設定，「有效政策」是實際生效的結果；自然對話、隔離或停用 AI 都會讓兩者不同。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-list">
+
+### `/ai shared-memory list`
+
+分頁列出此伺服器的共享記憶。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `page` | 選填・整數 | 頁碼，預設為 1。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，共享記憶服務需可用。</dd></div>
+</dl>
+
+每頁最多 10 筆，較長內容會截短。內容可能來自你無法查看的頻道，回覆僅自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-search">
+
+### `/ai shared-memory search`
+
+依關鍵字搜尋共享記憶。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `keyword` | 必填・文字 | 要搜尋的關鍵字，最多 100 字元。 |
+| `page` | 選填・整數 | 頁碼，預設為 1。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，共享記憶服務需可用。</dd></div>
+</dl>
+
+搜尋記憶內容與分類，每頁最多 10 筆，回覆僅自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-detail">
+
+### `/ai shared-memory detail`
+
+查看一筆共享記憶的完整內容與來源頻道。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `memory_id` | 必填・文字 | 從 `/ai shared-memory list` 或 `search` 複製的完整 ID。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，共享記憶服務需可用。</dd></div>
+</dl>
+
+狀態為 `disputed` 的記憶依據不足，不會用於回答。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-delete">
+
+### `/ai shared-memory delete`
+
+刪除一筆共享記憶。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `memory_id` | 必填・文字 | 從 `/ai shared-memory list` 或 `search` 複製的完整 ID。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用，共享記憶服務需可用。</dd></div>
+</dl>
+
+直接執行，沒有額外確認，也無法復原。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-clear-all">
+
+### `/ai shared-memory clear-all`
+
+經確認清除此伺服器的全部共享記憶。
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>共享記憶服務需可用，執行後需由本人在 60 秒內完成確認。</dd></div>
+</dl>
+
+無法復原，進行中的歷史回填也會取消。頻道的 Collect 設定不變，之後的新訊息仍會繼續整理。
+
+</section>
+
+## 歷史訊息回填
+
+<section class="command-block" aria-labelledby="ai-shared-memory-backfill-start">
+
+### `/ai shared-memory backfill-start`
+
+將頻道最近幾天的訊息加入共享記憶。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `channel` | 必填・文字頻道 | 要回填的頻道。 |
+| `days` | 選填・整數 | 回填天數，1～7 天，預設為 1。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>該頻道已開啟 Collect 或自然對話，且你與 Mochi 都能讀取訊息歷史。</dd></div>
+</dl>
+
+每個頻道同時只能有一個回填。會在背景執行，進度使用 `backfill-status` 查看。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-backfill-status">
+
+### `/ai shared-memory backfill-status`
+
+查看回填進度。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `job_id` | 選填・文字 | 要查看的 Job ID；不填則顯示最近一次回填。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+顯示狀態、訊息範圍、處理數量與最近的錯誤，僅自己可見。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-backfill-pause">
+
+### `/ai shared-memory backfill-pause`
+
+暫停進行中的回填。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `job_id` | 必填・文字 | 建立回填時或 `backfill-status` 顯示的 Job ID。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>在伺服器內使用。</dd></div>
+</dl>
+
+已讀取的訊息仍會完成整理，不會再讀取新的部分。使用 `backfill-resume` 繼續。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-backfill-resume">
+
+### `/ai shared-memory backfill-resume`
+
+繼續已暫停的回填。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `job_id` | 必填・文字 | 建立回填時或 `backfill-status` 顯示的 Job ID。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>該頻道仍開啟 Collect 或自然對話，且你與 Mochi 都能讀取訊息歷史。</dd></div>
+</dl>
+
+從暫停的位置繼續，不需要重新開始。
+
+</section>
+
+<section class="command-block" aria-labelledby="ai-shared-memory-backfill-cancel">
+
+### `/ai shared-memory backfill-cancel`
+
+取消回填。
+
+| 參數 | 需求 | 說明 |
+| --- | --- | --- |
+| `job_id` | 必填・文字 | 建立回填時或 `backfill-status` 顯示的 Job ID。 |
+
+<dl class="command-access">
+  <div><dt>使用權限</dt><dd><a href="/docs/commands#管理者權限">管理者</a>。</dd></div>
+  <div><dt>操作條件</dt><dd>回填尚未結束。</dd></div>
+</dl>
+
+取消後不能繼續，但已整理的記憶會保留。
 
 </section>
 

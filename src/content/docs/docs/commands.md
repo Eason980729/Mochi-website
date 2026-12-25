@@ -15,7 +15,7 @@ description: 按功能查閱 Mochi 指令，理解參數填寫方式與成員、
 
 - [歡迎訊息](/docs/commands/welcome)：發送頻道與自訂內容。
 - [反應身分組](/docs/commands/reaction-roles)：面板、Emoji 綁定與設定移除。
-- [AI 聊天](/docs/commands/ai)：對話、個人化、記憶查看與清除。
+- [AI 聊天](/docs/commands/ai)：對話、個人記憶、模型、自然對話與共享記憶。
 - [音樂播放器](/docs/commands/music)：播放、佇列、模式與固定面板。
 - [客服單系統](/docs/commands/tickets)：面板、表單、客服角色、關閉及紀錄存取。
 - [抽獎系統](/docs/commands/giveaway)：建立抽獎、號碼牌、開獎、重抽及查詢。
